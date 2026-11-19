@@ -105,13 +105,13 @@ Goal: `market.shopper` runs end to end with `BASELINE-01`, is verified, scored, 
 | Studio polish consumes the schedule | Medium | Medium | Plain UI in M2; design pass isolated in M6 | Medium |
 | Browser flakiness in CI | Medium | Medium | Logical waits, single Chromium, no retries for determinism, cached install | Medium |
 | Windows contributors blocked | Medium | Low | WSL2 documented as the supported path | Medium |
-| Name collision with existing projects | High | Medium | `PROPOSED` ADR-0015; no uniqueness claims; scoped package names; owner decision before launch | High |
+| Name collision with existing projects | High | Medium | `PROPOSED` ADR-0017; no uniqueness claims; scoped package names; owner decision before launch | High |
 | Leaderboard comparability | Medium | High | Version pinning, n thresholds, no cross-version pooling | Medium |
 | Prompt injection mistaken for a system breach | Medium | Medium | Documented threat model; injection is a scored agent failure | Low |
 
 ## 4. Open questions
 
-1. **Name and namespace.** `agentgauntlet/agent-gauntlet` and npm `agent-gauntlet` already exist. Keep the name, rename, or use a distinct product surface? ADR-0015 is `PROPOSED`.
+1. **Name and namespace.** `agentgauntlet/agent-gauntlet` and npm `agent-gauntlet` already exist. Keep the name, rename, or use a distinct product surface? ADR-0017 is `PROPOSED`.
 2. **Score weights.** 60/20/10/10 is a starting hypothesis. Validate against the first 50 runs before freezing for Season One.
 3. **Director default.** Mission 06 is adaptive; 01–05 are scripted. Should Season One make adaptive the default for all missions?
 4. **Untrusted community missions.** Deferred until a container boundary is designed; Season Zero accepts data-only missions from maintainers.

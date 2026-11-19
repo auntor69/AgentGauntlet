@@ -65,7 +65,7 @@ Agent Gauntlet is an **adversarial arena** for browser agents. It is not a stati
 
 ## 5. Naming risk
 
-The repository is `auntor69/AgentGauntlet`, but the phrase is already used by an existing benchmark and an npm package. The docs therefore avoid "the first", "the only" and "unique". ADR-0015 records the decision as `PROPOSED` and lists three options: keep the name with a distinct product surface ("Season Zero / Gauntlet Market"), rename the product, or keep the repository and use a scoped package namespace. No rename happens without the owner.
+The repository is `auntor69/AgentGauntlet`, but the phrase is already used by an existing benchmark and an npm package. The docs therefore avoid "the first", "the only" and "unique". ADR-0017 records the decision as `PROPOSED` and lists three options: keep the name with a distinct product surface ("Season Zero / Gauntlet Market"), rename the product, or keep the repository and use a scoped package namespace. No rename happens without the owner.
 
 ## 6. Cost model
 
