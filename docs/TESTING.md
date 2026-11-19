@@ -53,6 +53,21 @@ No test may require `DEEPSEEK_API_KEY`. Provider tests use a recorded transport;
 - Solvability probe blocks an impossible mutation.
 - Replay of a recorded trace yields identical fired/params/seed draws.
 
+**Fulfillment and guarantees**
+
+- The probe returns the cheapest valid witness; ties break on SKU id ascending.
+- The probe respects current stock, price mutations and required-coupon validity.
+- No matching SKU with enough stock → infeasible, with a reason.
+- A manifest whose fulfillment fields disagree with its assertions is rejected at load.
+- The probe witness, converted into an order, satisfies every required assertion and constraint.
+- A guaranteed instance with an `onAction`, `onNavigation` or `onRequest` trigger is rejected.
+- A guaranteed `cart.item_added` trigger with `n != 1` is rejected as an anchor.
+- A direct POST to the confirm endpoint without the checkout session flag returns 409 and cannot bypass the checkout anchor.
+- `chaos.budget` below the guaranteed count is rejected.
+- A guaranteed instance fires before optional instances and is never skipped by cooldown or seeded choice.
+- A successful run with an unfired guaranteed instance whose anchor occurred is `INFRA_ERROR`, never scored.
+- Run configuration cannot remove a guaranteed instance.
+
 **Contracts**
 
 - Manifest: unknown field, bad semver, weight ≤ 0, unknown check, unknown modifier, script referencing undeclared instance, duplicate instance id, `maxActions < parActions`.

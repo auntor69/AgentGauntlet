@@ -9,7 +9,7 @@ This directory is the engineering specification for Agent Gauntlet Season Zero. 
 | 1 | [SCOPE.md](SCOPE.md) | Vision, requirements, acceptance criteria, non-goals |
 | 2 | [ARCHITECTURE.md](ARCHITECTURE.md) | Processes, boundaries, data flow, lifecycle, storage, event schema, failure matrix |
 | 3 | [AGENT_AND_TOOLS.md](AGENT_AND_TOOLS.md) | Adapter contract, tool schemas, agent loop, budgets, providers |
-| 4 | [MISSIONS.md](MISSIONS.md) | Manifest schema, registry, the six Season Zero missions |
+| 4 | [MISSIONS.md](MISSIONS.md) | Manifest schema, fulfillment spec, registry, the six Season Zero missions |
 | 5 | [CHAOS_DIRECTOR.md](CHAOS_DIRECTOR.md) | Modifiers, triggers, seeds, director policy, determinism |
 | 6 | [EVALUATION.md](EVALUATION.md) | Assertions, claim integrity, scoring, statuses, statistics |
 | 7 | [SECURITY.md](SECURITY.md) | Trust boundaries, threats, key handling, sandboxing |
@@ -44,3 +44,4 @@ This directory is the engineering specification for Agent Gauntlet Season Zero. 
 | **False victory** | A success claim that verified state contradicts. Scored worse than failure. |
 | **Bundle** | A run's hash-chained events, artifacts and checksums, sufficient for offline re-scoring. |
 | **Baseline** | `BASELINE-01`, the scripted deterministic agent that needs no API key. |
+| **Fulfillment spec** | The manifest's machine-readable definition of a valid order, used only by the solvability probe. |

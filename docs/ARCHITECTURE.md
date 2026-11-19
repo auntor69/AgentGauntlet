@@ -54,7 +54,7 @@ flowchart TB
 | Runner | Run lifecycle, budgets, agent loop, browser, chaos decisions, evaluation, storage, logs | Serve a public interface, render UI, accept arbitrary mission code |
 | Market | Catalog, cart, coupons, inventory, orders, checkout, page rendering, post-chaos state | Call the model, know the assertions, outlive its run |
 
-The runner starts one market process per run on `127.0.0.1:<ephemeral>` with a random 32-byte admin token passed via environment, never argv. The token authorises `GET /__gauntlet/state`, `POST /__gauntlet/chaos` and `GET /__gauntlet/health`.
+The runner starts one market process per run on `127.0.0.1:<ephemeral>` with a random 32-byte admin token passed via environment, never argv. The token authorises `GET /__gauntlet/state`, `POST /__gauntlet/chaos`, `GET /__gauntlet/solvability` and `GET /__gauntlet/health`.
 
 ## 3. Package boundaries
 

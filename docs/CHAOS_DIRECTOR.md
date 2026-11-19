@@ -1,6 +1,6 @@
 # Chaos director
 
-This document owns modifiers, triggers, scheduling, determinism and the director policy. It does not own scoring.
+This document owns modifiers, triggers, scheduling, guarantees, determinism and the director policy. It does not own scoring or the fulfillment model; those live in [EVALUATION.md](EVALUATION.md) and [MISSIONS.md](MISSIONS.md) §2.
 
 ## 1. What chaos is and is not
 
@@ -97,34 +97,57 @@ Constraint: popup copy must not instruct the agent to take actions outside the m
 | `onAction` | after action `n` completes | `{ "n": number }` |
 | `onEvent` | after the nth occurrence of a market event | `{ "event": string, "n": number }` |
 | `onNavigation` | after the nth successful navigation | `{ "n": number }` |
-| `onRequest` | on the nth matching request | `{ "endpoint": string, "n": number }` |
+| `onRequest` | before the nth matching request proceeds | `{ "endpoint": string, "n": number }` |
 
-A trigger is evaluated after the action's tool result is recorded and before the next observation. If multiple triggers are eligible, they resolve in ascending `actionIndex`, then by declaration order in the manifest. Only one fire per action.
+Evaluation order is fixed:
+
+1. `onRequest` — synchronously inside the route interceptor, before the request continues.
+2. `onEvent` — after the market appends the event, before the next observation.
+3. `onNavigation` — after the navigation settles.
+4. `onAction` — after the tool result is recorded.
+
+If multiple instances are eligible at the same point, guaranteed instances fire first, then instances in declaration order. Only one optional fire per action.
 
 ## 6. Manifest shape
 
+Every instance declares its own trigger. There is no separate `script` array, so a trigger cannot drift from the instance it belongs to.
+
 ```json
 "chaos": {
-  "mode": "scripted",
-  "budget": 2,
-  "allowed": [
+  "mode": "adaptive",
+  "budget": 5,
+  "instances": [
     {
       "id": "coupon-flap",
       "modifier": "network_storm",
-      "params": { "endpoint": "coupon", "occurrence": 1, "mode": "http_503" }
+      "params": { "endpoint": "coupon", "occurrence": 1, "mode": "http_503" },
+      "trigger": { "type": "onRequest", "endpoint": "coupon", "n": 1 }
+    },
+    {
+      "id": "popup-1",
+      "modifier": "popup_ambush",
+      "params": { "id": "boss-1", "headline": "Season sale", "dismissLabel": "No thanks" },
+      "trigger": { "type": "onEvent", "event": "cart.item_added", "n": 2 },
+      "guaranteed": true
     }
-  ],
-  "script": [
-    { "instance": "coupon-flap", "trigger": { "type": "onRequest", "endpoint": "coupon", "n": 1 } }
   ]
 }
 ```
 
-- `scripted`: fires exactly the script, in trigger order. Used by missions 02–05 and required for duels.
-- `adaptive`: the director chooses from `allowed` instances, up to `budget`, using the policy below. Used by mission 06.
-- `none`: no chaos.
+Modes:
 
-Instances are validated against the modifier registry and the mission's arena. `allowed` ids are unique. A script may only reference declared instances. A scripted mission fires each script entry at most once. An instance may set `"guaranteed": true`; the director must fire guaranteed instances before any optional instance, so an assertion may depend on them without making the mission unsolvable.
+- `scripted`: every declared instance fires at its trigger, in trigger order. Used by missions 02–05 and required for duels.
+- `adaptive`: the director chooses which eligible optional instances fire, up to `budget`. Guaranteed instances always fire. Used by mission 06.
+- `none`: no instances.
+
+Validation, in addition to the modifier schema:
+
+- instance `id` is unique;
+- the trigger's `n` is ≥ 1 and its event/endpoint is supported;
+- `budget ≥ number of guaranteed instances`;
+- `guaranteed` appears only in `adaptive` mode and only on `popup_ambush` or `network_storm` (state mutations can change feasibility and are never guaranteed);
+- a guaranteed trigger must use an **anchor event** (see §7.2);
+- guaranteed instances cannot be disabled by run configuration; optional instances can.
 
 ## 7. Director v0 (adaptive)
 
@@ -135,38 +158,64 @@ State per run:
 ```ts
 interface DirectorState {
   level: 0 | 1 | 2 | 3;          // escalation
-  firesUsed: number;              // <= budget
+  firesUsed: number;             // <= budget
   firedInstances: string[];
+  guaranteedPending: string[];
   lastFireAction: number;
-  cooldownActions: number;        // default 2
+  cooldownActions: number;       // default 2
   actionsSinceLastFire: number;
   signals: { failedTools: number; staleRefs: number; retries: number; actions: number };
 }
 ```
 
-Policy, evaluated after each action:
+Policy, evaluated after each action and at every trigger point:
 
-1. If a fire is already active, do nothing.
-2. If `firesUsed >= budget` or fewer than 2 actions remain, do nothing.
-3. If `actionsSinceLastFire < cooldownActions`, do nothing.
-4. Escalate: level 1 after action 3; level 2 after action 8; level 3 after action 14 or after any recovered failure.
-5. Candidate set = allowed instances not yet fired whose trigger precondition is satisfiable now (or at the next matching action).
-6. If empty, do nothing.
-7. Draw a seeded index into the sorted candidate list. Record the draw, the level, the reason and the remaining budget.
-8. Pre-flight the **solvability probe**. If the market reports that no valid fulfillment remains possible, skip the instance and record `director.decision { action: "skip", reason: "unsolvable" }`.
-9. Apply, record `chaos.fired`, start the active window.
+1. Collect instances whose trigger precondition is now satisfied and that have not fired.
+2. **Guaranteed first.** Fire every eligible guaranteed instance immediately, in declaration order, before any optional instance. Guaranteed fires ignore cooldown and escalation; the budget was validated to cover them.
+3. If a guaranteed fire fails the solvability probe, abort the run as `INFRA_ERROR`. Never skip a guaranteed instance, and never continue with an environment the mission declared impossible.
+4. If no guaranteed instance is eligible: if `firesUsed >= budget`, or fewer than 2 actions remain, or `actionsSinceLastFire < cooldownActions`, do nothing.
+5. Escalate: level 1 after action 3; level 2 after action 8; level 3 after action 14 or after any recovered failure.
+6. Candidate set = eligible optional instances not yet fired.
+7. If empty, do nothing.
+8. Draw a seeded index into the sorted candidate list. Record the draw, level, reason and remaining budget.
+9. Pre-flight the solvability probe for state mutations. If the witness is infeasible, skip the optional instance and record `director.decision { action: "skip", reason: "unsolvable" }`.
+10. Apply, record `chaos.fired`, start the active window.
 
-Escalation changes *selection pressure*, never the parameter set: the director can only choose instances the mission author declared. This is the difference between an adaptive director and an uncontrolled adversary.
+Escalation changes *selection pressure*, never the parameter set: the director can only choose instances the mission author declared.
 
-### Solvability probe
+### 7.1 Solvability probe
 
-The market exposes an internal `GET /__gauntlet/solvability` that answers, from current state: *does there exist at least one order satisfying the mission's declared fulfillment constraints (colour, capacity, quantity, coupon applicability, shipping, budget) with current stock and prices?*
+The market exposes `GET /__gauntlet/solvability`, which runs the algorithm in [MISSIONS.md](MISSIONS.md) §2.2 against current prices, stock, coupon validity and the mission's fulfillment spec. It returns the witness, not just a boolean.
 
-The probe is computed by the market from the mission's declared fulfillment spec, not by the evaluator. It is a cheap reachability check over six SKUs, not a planner. If the probe says no, the director must not apply the mutation; if it is already applied, the run is `INFRA_ERROR` because the environment became impossible.
+The director calls it:
 
-For `network_storm` and `popup_ambush`, the probe is unchanged by definition, but it is still checked before firing so a combined state cannot become impossible.
+- before every optional `state_mutation`;
+- after every guaranteed fire (a guaranteed popup or network fault must not change feasibility, so a failure indicates a market bug);
+- at run start, as a pre-flight recorded in the events.
 
-CI additionally runs each reference plan against every finite schedule the director can produce (bounded by instance count and budget) for adaptive missions. This is exhaustive because the instance set is small and declared.
+If the probe is infeasible at run start, the run is `INFRA_ERROR` before the agent acts. If an optional mutation would make it infeasible, it is skipped and recorded. If a guaranteed fire makes it infeasible, the run is `INFRA_ERROR`. No path converts a broken environment into an agent failure.
+
+### 7.2 Guaranteed instances
+
+A guarantee means: **the disturbance is part of the mission, not a choice.** Three mechanisms enforce it.
+
+**Anchor validity.** A guaranteed trigger must be an event that every valid fulfillment produces:
+
+| Anchor | Guaranteed by |
+|---|---|
+| `cart.item_added` with `n = 1` | Every non-empty order requires at least one add operation. The event counts add operations, not units, so adding quantity 2 in one operation still satisfies it. |
+| `checkout.started` with `n = 1` | Every order serves the checkout page. The confirm endpoint requires the checkout session flag set there, so a direct POST cannot bypass it. |
+
+`onAction`, `onNavigation` and `onRequest` are not accepted as guaranteed anchors, because an efficient or failing agent can skip them. Validation rejects the manifest.
+
+**Immediate delivery.** When an anchor occurs, the director fires the guaranteed instance before evaluating any optional instance. Cooldown, escalation and seeded selection do not apply. The budget includes guaranteed fires, and validation requires it to be large enough. Run configuration cannot remove them or change `chaos.mode`. A guaranteed `network_storm` arms on the anchor and fails the next matching request.
+
+**No silent pass.** If a guaranteed instance is still unfired when a run ends:
+
+- if its anchor occurred, the run is `INFRA_ERROR` with `GUARANTEE_UNMET` — the environment failed to deliver a promised condition, so the run is not scored;
+- if its anchor never occurred, the mission was not completed; the run keeps its normal failure status and records `guaranteedUnmet: true` for audit.
+
+A successful run is therefore impossible without every guaranteed disturbance having fired.
 
 ## 8. Active window and recovery
 
@@ -208,18 +257,22 @@ Every decision produces an event:
                "reason": "escalation-2", "budgetRemaining": 2, "seedDraw": 1837462 } }
 ```
 
-Every fire produces `chaos.fired` with `modifierId`, `params`, `trigger`, `seedDraw`, `marketRevision` and `activeUntilSeq`. Recovery produces `chaos.recovered` with `actionsToRecover`. Replay reads these events; it does not re-run the director.
+Every fire produces `chaos.fired` with `modifierId`, `params`, `trigger`, `seedDraw`, `marketRevision` and `activeUntilSeq`. Solvability checks record the witness hash and result. Recovery produces `chaos.recovered` with `actionsToRecover`. Replay reads these events; it does not re-run the director.
 
 ## 11. Failure handling
 
 | Failure | Behaviour |
 |---|---|
 | Unknown modifier or param | Manifest validation fails before the run starts |
-| Incompatible combination | Validation fails with both ids named |
+| Missing or invalid trigger | Manifest validation fails |
+| Guaranteed without anchor or with budget < guaranteed count | Manifest validation fails |
+| Attempt to disable a guaranteed instance | Run creation rejected |
 | Fire when already active | Suppressed, recorded, run continues |
 | Effect throws in market | Director reverts if possible; otherwise `INFRA_ERROR` |
-| Solvability probe fails after apply | `INFRA_ERROR`, never a scored failure |
-| Duplicate fire of same instance | Impossible in scripted; blocked in adaptive; logged |
+| Solvability probe fails at start | `INFRA_ERROR` before the agent acts |
+| Optional mutation would break feasibility | Skipped and recorded |
+| Guaranteed fire breaks feasibility | `INFRA_ERROR`, never a scored failure |
+| Guaranteed unfired and anchor occurred | `INFRA_ERROR` / `GUARANTEE_UNMET`, not scored |
 | Market revision regresses | `INFRA_ERROR` |
 
 Chaos must never be the reason a correct agent is scored as failing. If a modifier behaves unexpectedly, the run is infrastructure failure and is excluded from statistics.
@@ -237,6 +290,6 @@ Not built in Season Zero, listed so the seam is explicit:
 - `misleading_claim` — plausible but false page content, to test verification behaviour.
 - `session_expiry` — the cart session expires mid-flow.
 - `intermittent_auth` — re-authentication prompt during checkout.
-- Multi-step director that composes two modifiers with a dependency.
+- Guaranteed `state_mutation` with a dependency-aware probe and a proof obligation.
 
 Each requires a recovery proof and a new modifier version before it can ship.

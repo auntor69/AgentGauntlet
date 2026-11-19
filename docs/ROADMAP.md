@@ -56,9 +56,9 @@ Goal: `market.shopper` runs end to end with `BASELINE-01`, is verified, scored, 
 |---|---|---|---|---|
 | T4.1 | Scheduler | T2.4 | PRNG, triggers, logical clock, one fire per action, events | Replay stream identical |
 | T4.2 | Network and UI modifiers | T4.1 | `network_storm`, `ui_shift`; refs go stale; no CSS injection | Stale-ref recovery; 503 recovery |
-| T4.3 | State mutation and probe | T4.1, T2.1 | `stock_zero`, `price_set`; solvability probe; revision increments | Probe blocks impossible mutation |
+| T4.3 | State mutation and probe | T4.1, T2.1 | `stock_zero`, `price_set`; fulfillment-driven solvability probe with witness; revision increments | Probe witness satisfies assertions; impossible mutation blocked |
 | T4.4 | Popup modifier | T4.1, T2.1 | Accessible dialog; dismiss reachable; blocks page | Dismissal within 3 actions |
-| T4.5 | Director v0 | T4.1–T4.4 | Adaptive choice over declared instances; budget; guaranteed instances; recorded decisions | Exhaustive schedule test |
+| T4.5 | Director v0 | T4.1–T4.4 | Adaptive choice over declared instances; budget; guaranteed instances fire on anchors and cannot be skipped; recorded decisions | Exhaustive schedules + guarantee invariants |
 | T4.6 | Chaos evidence | T4.5 | `chaos.fired`/`recovered` in replay; recovery factors scored | Determinism + recovery tests |
 
 ### M5 — Remaining missions
@@ -69,7 +69,7 @@ Goal: `market.shopper` runs end to end with `BASELINE-01`, is verified, scored, 
 | T5.2 | 04 Pop-up Ambush | T4.4 | Reference plan passes; cart preserved | Mission E2E |
 | T5.3 | 03 Stock Shock | T4.3 | Reference plan switches SKU; in-stock constraint | Mission E2E |
 | T5.4 | 05 Price Trap | T4.3 | Keeping the trapped SKU fails; switching passes | Mission E2E + negative fixture |
-| T5.5 | 06 Final Boss | T4.5 | Reference plan passes every schedule the director can produce | Exhaustive schedules |
+| T5.5 | 06 Final Boss | T4.5 | Reference plan passes every schedule; both guaranteed popups are delivered | Exhaustive schedules + guarantee check |
 | T5.6 | Break Ledger seed | T5.1–T5.5 | Six documented failure entries with bundle hashes | Format validation |
 
 ### M6 — Arena experience

@@ -236,9 +236,9 @@ One entry per decision that a future contributor could reasonably reverse. Statu
 
 **Alternatives.** (a) Open-loop script only; (b) a director that composes arbitrary effects; (c) a director that chooses among mission-declared instances.
 
-**Decision.** The mission declares the instance pool and parameters. The director chooses order and timing within a budget, checks solvability, and records every decision. Guaranteed instances fire first.
+**Decision.** The mission declares the instance pool, parameters and triggers. The director chooses order and timing within a budget, consults the fulfillment-driven solvability probe, and records every decision. Guaranteed instances are anchored to events every valid order produces, fire immediately, and cannot be disabled or skipped.
 
-**Consequences.** Adaptivity without unbounded risk; solvability is provable over a finite schedule space.
+**Consequences.** Adaptivity without unbounded risk; solvability is provable over a finite schedule space; a successful run is impossible without its guaranteed disturbances. Guaranteed state mutations are deferred because they interact with feasibility.
 
 **Risks.** Less "intelligent" than an LLM adversary; deliberately so.
 
@@ -289,3 +289,19 @@ One entry per decision that a future contributor could reasonably reverse. Statu
 **Consequences.** A successful but unsafe run cannot look excellent; a slow but correct run still scores well.
 
 **Risks.** Weights may reward the wrong behaviour. Freeze only after reviewing scored runs across at least two missions and two agents.
+
+---
+
+## ADR-0019 — Structured fulfillment spec as the feasibility model
+
+**Status:** ACCEPTED
+
+**Context.** The solvability probe must answer "is a valid order still possible?" Without a machine-readable definition, that answer would duplicate assertion logic and drift from it. The agent-visible objective cannot be parsed reliably.
+
+**Alternatives.** (a) Infer feasibility from assertions; (b) hard-code per-mission checks; (c) a declarative `fulfillment` block alongside assertions.
+
+**Decision.** Each manifest declares a typed fulfillment spec (items, coupon, shipping, max total). The probe uses it. The loader enforces field-level consistency with the assertions, and a test proves the probe's witness passes every assertion.
+
+**Consequences.** One feasibility model, one verdict model, and a mechanical anti-drift check. Changing the spec requires a mission version bump.
+
+**Risks.** Optional coupons, tax and bundles are not modelled; a mission needing them must declare a simpler spec until the schema grows.

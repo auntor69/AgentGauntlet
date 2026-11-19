@@ -30,14 +30,14 @@ Priority: **P0** = Season Zero blocker, **P1** = Season Zero if it does not thre
 |---|---|---|---|---|
 | FR-001 | Run one mission end to end with the scripted `BASELINE-01` agent and no API key | P0 | From a clean clone, `npm run dev` + one UI action produces a completed run with score, events and frames | ARCHITECTURE, TESTING |
 | FR-002 | Ship six missions in one arena | P0 | All six manifests validate; each has a passing baseline run in CI | MISSIONS |
-| FR-003 | Select mission, agent, budgets and permitted modifiers before a run | P0 | Invalid combinations are rejected before the browser starts; defaults come from the mission | MISSIONS, CHAOS |
+| FR-003 | Select mission, agent, budgets and permitted modifiers before a run | P0 | Invalid combinations are rejected before the browser starts; guaranteed modifiers cannot be disabled; defaults come from the mission | MISSIONS, CHAOS |
 | FR-004 | Watch a run live | P0 | Event feed, latest frame, active modifier, action count and cancel control update without reload | ARCHITECTURE |
 | FR-005 | Show a verified result | P0 | Status, category scores, every assertion with observed/expected, duration, actions, token usage and cost estimate | EVALUATION |
 | FR-006 | Replay a finished run | P0 | Timeline scrubbing shows the frame, action, tool result, chaos event and claim at each step | ARCHITECTURE |
 | FR-007 | Evaluate from market state, never from agent text | P0 | Removing the agent's claim changes no assertion outcome except claim integrity | EVALUATION |
 | FR-008 | Require a structured claim and detect false victories | P0 | Claim `success` + failed verification yields `FALSE_VICTORY`, cap 25, distinct UI | EVALUATION |
 | FR-009 | Deterministic chaos for a fixed action trace | P0 | Same mission version, seed and recorded action trace reproduce identical chaos event ids, order and params | CHAOS |
-| FR-010 | Director with a chaos budget and solvability guard | P0 | No run exceeds its fire budget; each fire passes the market solvability probe; CI proves every mission solvable for every schedule the director can produce | CHAOS |
+| FR-010 | Director with a chaos budget, hard guarantees and a solvability guard | P0 | No run exceeds its fire budget; each fire passes the fulfillment-driven solvability probe; guaranteed instances are always delivered or the run is invalid; CI proves every mission solvable for every schedule the director can produce | CHAOS |
 | FR-011 | DeepSeek adapter with budgets, retries, timeouts and cancellation | P0 | Malformed tool calls are rejected; 429/timeout retried ≤3; cancel takes effect within one step | AGENT_AND_TOOLS |
 | FR-012 | Bind every run to immutable versions | P0 | Run row stores mission hash, evaluator version, modifier versions, pricing snapshot id and seed | ARCHITECTURE |
 | FR-013 | Local run history and aggregates | P1 | History lists runs; aggregate view groups by mission + agent + model with n and success rate | EVALUATION |
