@@ -46,7 +46,7 @@ Manifests are JSON data. They contain no code, expressions, templates, URLs or s
       "check": "order.totalAtMost", "args": { "cents": 6000 } }
   ],
   "scoring": { "parActions": 10 },
-  "duelCompatible": true,
+  "duelCompatible": false,
   "referencePlan": "shopper.v1"
 }
 ```
