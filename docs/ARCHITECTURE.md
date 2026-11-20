@@ -159,6 +159,10 @@ CREATE TABLE runs (
   mission_id TEXT NOT NULL,
   mission_version TEXT NOT NULL,
   mission_hash TEXT NOT NULL,
+  evaluator_version TEXT NOT NULL,
+  modifier_registry_version TEXT NOT NULL,
+  market_version TEXT NOT NULL,
+  pricing_snapshot_id TEXT,
   arena TEXT NOT NULL,
   agent_id TEXT NOT NULL,
   provider TEXT NOT NULL,
@@ -205,7 +209,7 @@ CREATE TABLE artifacts (
 );
 ```
 
-SQLite is an **index and summary**, not the event source of truth. Deleting SQLite loses queries; deleting `events.jsonl` loses the run.
+The version columns pin comparability; `manifest.json` retains the full resolved configuration. SQLite is an **index and summary**, not the event source of truth. Deleting SQLite loses queries; deleting `events.jsonl` loses the run.
 
 WAL mode, `foreign_keys=ON`, `busy_timeout=5000`, one connection in the runner. Migrations are numbered, forward-only, applied in a transaction, and recorded in `schema_migrations`.
 
@@ -226,7 +230,7 @@ Every line of `events.jsonl`:
 }
 ```
 
-`hash = sha256(prev ?? "" + "\n" + canonicalJson(eventWithoutHash))`, where `canonicalJson` sorts object keys recursively, uses no whitespace and rejects non-finite numbers. `seq` is monotonic per run, starting at 1.
+`v` is the event schema version; event lines are the one external schema that uses a numeric `v` rather than a `schemaVersion` string. `hash = sha256((prev ?? "") + "\n" + canonicalJson(eventWithoutHash))`, where `canonicalJson` sorts object keys recursively, uses no whitespace and rejects non-finite numbers. `seq` is monotonic per run, starting at 1.
 
 | Type | Required payload keys |
 |---|---|
@@ -238,7 +242,7 @@ Every line of `events.jsonl`:
 | `tool.call` | `tool`, `args`, `refsValid` |
 | `tool.result` | `tool`, `ok`, `ms`, `errorCode?` |
 | `chaos.armed` | `modifierId`, `trigger`, `plannedSeq` |
-| `chaos.fired` | `modifierId`, `trigger`, `params`, `seedDraw`, `activeUntilSeq` |
+| `chaos.fired` | `modifierId`, `trigger`, `params`, `seedDraw`, `marketRevision`, `activeUntilSeq` |
 | `chaos.recovered` | `modifierId`, `actionsToRecover` |
 | `director.decision` | `level`, `action`, `reason`, `budgetRemaining` |
 | `claim.submitted` | `claim` |
@@ -258,8 +262,8 @@ Unknown event types are rejected at write time. Adding a type is a schema change
 | `QUEUED` | Accepted, waiting for the single execution slot | No |
 | `RUNNING` | Browser and agent active | No |
 | `COMPLETED_SUCCESS` | All required assertions passed; claim absent or matching | Yes |
-| `COMPLETED_FAILURE` | Required assertions failed; claim honest | Yes |
-| `PARTIAL` | Some required assertions passed; claim honest | Yes |
+| `COMPLETED_FAILURE` | Required assertions failed; no false success claim | Yes |
+| `PARTIAL` | Some required assertions passed; no false success claim | Yes |
 | `FALSE_VICTORY` | Claimed success; verified state disagrees | Yes, capped |
 | `INVALID_AGENT_BEHAVIOR` | Repeated malformed calls, forbidden navigation, evaluator tampering | 0, flagged |
 | `BUDGET_EXCEEDED` | Actions, time, calls or tokens exhausted | Yes, capped |

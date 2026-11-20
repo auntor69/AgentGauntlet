@@ -102,7 +102,7 @@ Playwright launch and context configuration:
 **Market**
 
 - Binds `127.0.0.1` on an ephemeral port; the port and token are passed via environment, never argv.
-- `GET /__gauntlet/state`, `POST /__gauntlet/chaos`, `GET /__gauntlet/solvability` require the run token.
+- `GET /__gauntlet/state`, `POST /__gauntlet/chaos`, `GET /__gauntlet/solvability` and `GET /__gauntlet/health` require the run token.
 - No outbound network calls. No third-party assets. Strict CSP: `default-src 'self'; img-src 'self' data:; style-src 'self'`.
 - All text from manifests is escaped; no raw HTML interpolation.
 - Page inputs are length-capped and type-checked.
