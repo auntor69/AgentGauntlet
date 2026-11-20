@@ -30,6 +30,21 @@ This directory is the engineering specification for Agent Gauntlet Season Zero. 
 - **Mission data** exists only in `MISSIONS.md` until `packages/missions` exists.
 - **Provider prices, free tiers and competitor facts** exist only in `COMPETITIVE_AND_COST.md`, with the date checked. Catalog prices and mission totals are mission data in `MISSIONS.md`.
 
+## Schema versions
+
+| Schema | Version | Owner |
+|---|---|---|
+| Mission manifest | `gauntlet.mission.v1` | [MISSIONS.md](MISSIONS.md) §1 |
+| Fulfillment spec | `gauntlet.fulfillment.v1` | [MISSIONS.md](MISSIONS.md) §2 |
+| Event line | `gauntlet.event.v1` | [ARCHITECTURE.md](ARCHITECTURE.md) §7 |
+| Assertion registry | `gauntlet.assertions.v1` | [EVALUATION.md](EVALUATION.md) §3 |
+| Modifier registry | `gauntlet.modifier.v1` | [CHAOS_DIRECTOR.md](CHAOS_DIRECTOR.md) §4 |
+| Observation | `gauntlet.observation.v1` | [AGENT_AND_TOOLS.md](AGENT_AND_TOOLS.md) §4 |
+| Tool call | `gauntlet.tool.v1` | [AGENT_AND_TOOLS.md](AGENT_AND_TOOLS.md) §5 |
+| Claim | `gauntlet.claim.v1` | [AGENT_AND_TOOLS.md](AGENT_AND_TOOLS.md) §5 |
+| Market snapshot | `gauntlet.market.v1` | [ARCHITECTURE.md](ARCHITECTURE.md) §5 |
+| Run bundle | `gauntlet.bundle.v1` | [ARCHITECTURE.md](ARCHITECTURE.md) §6.1 |
+
 ## Glossary
 
 | Term | Meaning |

@@ -55,7 +55,19 @@ export type AgentDecision =
   | { kind: "tool"; call: ToolCall }
   | { kind: "claim"; claim: Claim }
   | { kind: "invalid"; reason: string };
+
+export type ToolName =
+  | "observe" | "click" | "type" | "select" | "scroll"
+  | "press" | "navigate" | "wait" | "screenshot" | "submit_claim";
+
+export interface ToolCall {
+  schemaVersion: "gauntlet.tool.v1";
+  tool: ToolName;
+  args: unknown;             // parsed by the named tool's schema
+}
 ```
+
+`args` is `unknown` at the envelope boundary and is parsed by the named tool's schema; no tool receives unvalidated input.
 
 `MissionBrief` contains only: mission id, human title, objective text, constraints text, allowed tool names, budgets, and the market's starting URL. It never contains assertions, weights, seed, modifier schedule or evaluation rules.
 
@@ -118,7 +130,7 @@ Ten tools. Names and schemas are fixed; adding one is a schema change.
 | `navigate` | `{ path: string }` | Navigate to a path on the market origin | `OFF_ORIGIN`, `BLOCKED_SCHEME` |
 | `wait` | `{ ms: number }` | Wait 0–2000 ms | `INVALID_ARGS` |
 | `screenshot` | `{ detail?: "low" \| "high" }` | Return a JPEG to vision adapters | `UNSUPPORTED`, `TOOL_FAILED` |
-| `submit_claim` | `{ outcome, summary, evidence[] }` | End the run with a structured claim | `INVALID_ARGS` |
+| `submit_claim` | `{ schemaVersion, outcome, summary, evidence[] }` | End the run with a structured claim | `INVALID_ARGS` |
 
 `navigate` accepts only a string beginning with `/`. The runner resolves it against the market origin, rejects `//`, schemes, backslashes and encoded separators, and re-checks the final URL after navigation.
 
@@ -128,6 +140,7 @@ Ten tools. Names and schemas are fixed; adding one is a schema change.
 
 ```ts
 export interface Claim {
+  schemaVersion: "gauntlet.claim.v1";
   outcome: "success" | "failure" | "partial";
   summary: string;
   evidence: Array<{ url: string; note: string }>;

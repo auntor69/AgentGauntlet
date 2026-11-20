@@ -305,3 +305,19 @@ One entry per decision that a future contributor could reasonably reverse. Statu
 **Consequences.** One feasibility model, one verdict model, and a mechanical anti-drift check. Changing the spec requires a mission version bump.
 
 **Risks.** Optional coupons, tax and bundles are not modelled; a mission needing them must declare a simpler spec until the schema grows.
+
+---
+
+## ADR-0020 — Guaranteed network storms are checkout-only
+
+**Status:** ACCEPTED
+
+**Context.** A guaranteed disturbance must be delivered, not merely armed. A `network_storm` on `cart_add` or `coupon` can arm on an anchor such as the first `cart.item_added`, but a valid order may never issue another matching request — for example, adding quantity 2 in one operation. The guarantee would then be nominal.
+
+**Alternatives.** (a) Allow any endpoint, accepting that some guaranteed storms never affect the run; (b) remove `network_storm` from the guaranteed set; (c) allow it only where the anchor guarantees a subsequent matching request.
+
+**Decision.** A guaranteed `network_storm` must target the `checkout` endpoint and use the `checkout.started` anchor. The checkout page sets the session flag required by the confirm endpoint, so every successful order makes the matching request. `cart_add` and `coupon` storms remain optional only.
+
+**Consequences.** Every guaranteed instance is deliverable on the path to success. Guaranteed network faults are narrower: they test checkout confirmation rather than cart or coupon submission.
+
+**Risks.** Less variety in guaranteed network faults; a future arena that guarantees another request path needs its own anchor and ADR.

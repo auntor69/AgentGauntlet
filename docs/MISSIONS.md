@@ -63,7 +63,7 @@ Validation rules:
 8. `initialState.catalog` resolves to a registered catalog version.
 9. Objective and constraint text must not name hidden assertions, weights, seeds, triggers or the expected final SKU.
 10. The fulfillment spec must be consistent with the assertions (see §2.4). A mismatch fails the manifest.
-11. A `guaranteed` instance is allowed only in `adaptive` mode, only for `popup_ambush` or `network_storm`, and must carry an anchor trigger from the set in [CHAOS_DIRECTOR.md](CHAOS_DIRECTOR.md) §7.2. A guaranteed `network_storm` must target the `checkout` endpoint and use the `checkout.started` anchor, the only anchor followed by a request every successful order makes. `chaos.budget` must be at least the number of guaranteed instances.
+11. A `guaranteed` instance is allowed only in `adaptive` mode, only for `popup_ambush` or `network_storm`, and must carry an anchor trigger from the set in [CHAOS_DIRECTOR.md](CHAOS_DIRECTOR.md) §7.2. A guaranteed `network_storm` must target the `checkout` endpoint and use the `checkout.started` anchor, the only anchor followed by a request every successful order makes (see [DECISIONS.md](DECISIONS.md) ADR-0020). `chaos.budget` must be at least the number of guaranteed instances.
 12. Guaranteed instances cannot be disabled by run configuration or UI options, and a run override may not change `chaos.mode` for a mission that declares one. Optional instances can be disabled.
 
 The **mission hash** is `sha256` of the canonical manifest JSON plus the assertion-registry version and modifier-registry version. A run pins the hash. Changing any assertion, weight, fulfillment field, price override, seed or chaos instance requires a version bump; results across versions are not comparable.
