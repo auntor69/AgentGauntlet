@@ -147,7 +147,7 @@ Validation, in addition to the modifier schema:
 - `budget ≥ number of guaranteed instances`;
 - `guaranteed` appears only in `adaptive` mode and only on `popup_ambush` or `network_storm` (state mutations can change feasibility and are never guaranteed);
 - a guaranteed trigger must use an **anchor event** (see §7.2);
-- a guaranteed `network_storm` must target the `checkout` endpoint and use the `checkout.started` anchor; other endpoints are not guaranteed to receive a matching request after an anchor;
+- a guaranteed `network_storm` must target the `checkout` endpoint and use the `checkout.started` anchor; other endpoints are not guaranteed to receive a matching request after an anchor (see [DECISIONS.md](DECISIONS.md) ADR-0020);
 - guaranteed instances cannot be disabled by run configuration; optional instances can.
 
 ## 7. Director v0 (adaptive)

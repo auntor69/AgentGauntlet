@@ -19,7 +19,7 @@ Goal: an empty but correct skeleton that installs, typechecks, tests and runs on
 | ID | Objective | Depends on | Key files | Acceptance | Tests |
 |---|---|---|---|---|---|
 | T1.1 | Workspace scaffold | M0 | root `package.json`, `tsconfig.base.json`, `.gitignore`, `.env.example`, `README` dev section | `npm install` works; `typecheck` and `lint` pass on empty packages | CI runs both |
-| T1.2 | Contracts | T1.1 | `packages/contracts/src/*` | Zod schemas for mission, event, tool, claim, market state; inferred types exported | Schema round-trip + rejection tests |
+| T1.2 | Contracts | T1.1 | `packages/contracts/src/*` | Zod schemas for mission, event, tool, claim, market state and bundle; inferred types exported | Schema round-trip + rejection tests |
 | T1.3 | Runner skeleton | T1.1 | `apps/runner/src/{index,config,logger,server}.ts` | `/v1/health` on loopback; token file created 0600; structured logs | Health + Host/origin rejection tests |
 | T1.4 | Storage | T1.2, T1.3 | `apps/runner/src/store/*` | Migration runner, `runs`/`assertion_results`/`artifacts`, WAL, FK on | Migration idempotence; insert/read test |
 | T1.5 | Dev orchestration | T1.1 | `scripts/dev.mjs`, root scripts | One command starts runner + studio; signals propagate | Smoke: both respond, Ctrl-C kills both |

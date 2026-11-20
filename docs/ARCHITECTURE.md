@@ -118,7 +118,7 @@ The order is fixed: **final state is captured before teardown**, evaluation runs
 | Evaluation | Evaluator | `evaluation.json` + `assertion_results` rows |
 | Bundle hashes | Runner sealer | `bundle.json` + `runs.bundle_hash` |
 
-The market's state is the **only** evidence of mission completion. The agent's conversation is not evidence and is not shown to the evaluator.
+Snapshots returned by `GET /__gauntlet/state` are `gauntlet.market.v1`; `final-state.json` is the same schema. The market's state is the **only** evidence of mission completion. The agent's conversation is not evidence and is not shown to the evaluator.
 
 ## 6. Storage
 
@@ -142,6 +142,8 @@ Data root defaults to `./.gauntlet/` (gitignored), overridable with `GAUNTLET_DA
     chaos.json            # director decisions and fired events
     trace.zip             # optional Playwright trace
 ```
+
+`bundle.json` is `gauntlet.bundle.v1`: the chain head, event count, artifact hashes and sizes, mission hash and evaluator version.
 
 ### 6.2 SQLite schema (v1)
 
