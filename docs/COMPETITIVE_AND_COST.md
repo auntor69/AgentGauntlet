@@ -1,6 +1,6 @@
 # Competitive landscape, technology and cost
 
-Facts below were checked on **2026-11-19** unless stated. Prices and free tiers change; this document is the only place they are recorded.
+Facts below were checked on **2026-11-19** unless stated. Provider prices and free tiers change; this document is the only place they are recorded.
 
 ## 1. Category
 

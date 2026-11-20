@@ -37,9 +37,9 @@ Priority: **P0** = Season Zero blocker, **P1** = Season Zero if it does not thre
 | FR-007 | Evaluate from market state, never from agent text | P0 | Removing the agent's claim changes no assertion outcome except claim integrity | EVALUATION |
 | FR-008 | Require a structured claim and detect false victories | P0 | Claim `success` + failed verification yields `FALSE_VICTORY`, cap 25, distinct UI | EVALUATION |
 | FR-009 | Deterministic chaos for a fixed action trace | P0 | Same mission version, seed and recorded action trace reproduce identical chaos event ids, order and params | CHAOS |
-| FR-010 | Director with a chaos budget, hard guarantees and a solvability guard | P0 | No run exceeds its fire budget; each fire passes the fulfillment-driven solvability probe; guaranteed instances are always delivered or the run is invalid; CI proves every mission solvable for every schedule the director can produce | CHAOS |
+| FR-010 | Director with a chaos budget, hard guarantees and a solvability guard | P0 | No run exceeds its fire budget; each fire passes the fulfillment-driven solvability probe; a guaranteed instance is delivered whenever its anchor occurs, and a successful run cannot skip one, otherwise the run is invalid; CI proves every mission solvable for every schedule the director can produce | CHAOS |
 | FR-011 | DeepSeek adapter with budgets, retries, timeouts and cancellation | P0 | Malformed tool calls are rejected; 429/timeout retried ≤3; cancel takes effect within one step | AGENT_AND_TOOLS |
-| FR-012 | Bind every run to immutable versions | P0 | Run row stores mission hash, evaluator version, modifier versions, pricing snapshot id and seed | ARCHITECTURE |
+| FR-012 | Bind every run to immutable versions | P0 | Run row stores mission hash, evaluator version, modifier registry version, market version, pricing snapshot id and seed | ARCHITECTURE |
 | FR-013 | Local run history and aggregates | P1 | History lists runs; aggregate view groups by mission + agent + model with n and success rate | EVALUATION |
 | FR-014 | Hash-chained bundle with offline verification | P0 | `verify` recomputes the chain, checks artifact hashes and re-scores from `final-state.json` without a browser or key | ARCHITECTURE |
 | FR-015 | Validate mission manifests on load | P0 | Unknown assertion, modifier, field or version fails closed with a precise error | MISSIONS |
@@ -75,7 +75,7 @@ Priority: **P0** = Season Zero blocker, **P1** = Season Zero if it does not thre
 | Scope | Contents |
 |---|---|
 | **Season Zero (this blueprint)** | One arena, six missions, four modifiers, director v0, baseline + DeepSeek agents, objective evaluation, claim integrity, hash-chained bundles, live view, results, replay, local history |
-| **Season One** | Adaptive director, mirrored duels, Elo with confidence intervals, Break Ledger contributions, bundle export/import, hosted read-only verification |
+| **Season One** | Adaptive director as the default for all missions, mirrored duels, Elo with confidence intervals, Break Ledger contributions, bundle export/import, hosted read-only verification |
 | **Explicitly excluded** | Real shopping or payments, real accounts, hosted runner, multi-tenant auth, arbitrary contributed code, LLM judging, mobile apps, distributed execution, vector search, chat assistant, model training |
 
 ## Non-goals

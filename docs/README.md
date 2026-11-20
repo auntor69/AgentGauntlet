@@ -28,7 +28,7 @@ This directory is the engineering specification for Agent Gauntlet Season Zero. 
 - **Tool names and schemas** exist only in `AGENT_AND_TOOLS.md`.
 - **Modifier semantics** exist only in `CHAOS_DIRECTOR.md`.
 - **Mission data** exists only in `MISSIONS.md` until `packages/missions` exists.
-- **Prices, free tiers and competitor facts** exist only in `COMPETITIVE_AND_COST.md`, with the date checked.
+- **Provider prices, free tiers and competitor facts** exist only in `COMPETITIVE_AND_COST.md`, with the date checked. Catalog prices and mission totals are mission data in `MISSIONS.md`.
 
 ## Glossary
 

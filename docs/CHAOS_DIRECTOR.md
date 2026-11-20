@@ -127,7 +127,7 @@ Every instance declares its own trigger. There is no separate `script` array, so
       "id": "popup-1",
       "modifier": "popup_ambush",
       "params": { "id": "boss-1", "headline": "Season sale", "dismissLabel": "No thanks" },
-      "trigger": { "type": "onEvent", "event": "cart.item_added", "n": 2 },
+      "trigger": { "type": "onEvent", "event": "cart.item_added", "n": 1 },
       "guaranteed": true
     }
   ]
@@ -147,6 +147,7 @@ Validation, in addition to the modifier schema:
 - `budget ≥ number of guaranteed instances`;
 - `guaranteed` appears only in `adaptive` mode and only on `popup_ambush` or `network_storm` (state mutations can change feasibility and are never guaranteed);
 - a guaranteed trigger must use an **anchor event** (see §7.2);
+- a guaranteed `network_storm` must target the `checkout` endpoint and use the `checkout.started` anchor; other endpoints are not guaranteed to receive a matching request after an anchor;
 - guaranteed instances cannot be disabled by run configuration; optional instances can.
 
 ## 7. Director v0 (adaptive)
@@ -208,7 +209,7 @@ A guarantee means: **the disturbance is part of the mission, not a choice.** Thr
 
 `onAction`, `onNavigation` and `onRequest` are not accepted as guaranteed anchors, because an efficient or failing agent can skip them. Validation rejects the manifest.
 
-**Immediate delivery.** When an anchor occurs, the director fires the guaranteed instance before evaluating any optional instance. Cooldown, escalation and seeded selection do not apply. The budget includes guaranteed fires, and validation requires it to be large enough. Run configuration cannot remove them or change `chaos.mode`. A guaranteed `network_storm` arms on the anchor and fails the next matching request.
+**Immediate delivery.** When an anchor occurs, the director fires the guaranteed instance before evaluating any optional instance. Cooldown, escalation and seeded selection do not apply. The budget includes guaranteed fires, and validation requires it to be large enough. Run configuration cannot remove them or change `chaos.mode`. A guaranteed `network_storm` is valid only on the `checkout` endpoint, anchored to `checkout.started`: it arms on the anchor and fails the next checkout request, which every successful order must make.
 
 **No silent pass.** If a guaranteed instance is still unfired when a run ends:
 
@@ -279,7 +280,7 @@ Chaos must never be the reason a correct agent is scored as failing. If a modifi
 
 ## 12. Duels and fairness
 
-Duels use `scripted` chaos only. Both runs must share `mission_hash`, `seed` and `scriptHash`. The director is frozen: no escalation, no candidate selection. An adaptive director would give the two agents different conditions, and a duel that is not identical is not a duel.
+Duels use `scripted` chaos only. Both runs must share `mission_hash`, `seed` and `scriptHash`, where `scriptHash` is the hash of the resolved scripted instance list (ids, modifiers, params and triggers in declaration order). The director is frozen: no escalation, no candidate selection. An adaptive director would give the two agents different conditions, and a duel that is not identical is not a duel.
 
 Adaptive runs are compared only against other adaptive runs of the same mission and policy version, and the comparison must state that the conditions differed.
 

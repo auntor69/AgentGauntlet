@@ -46,8 +46,8 @@ No test may require `DEEPSEEK_API_KEY`. Provider tests use a recorded transport;
 **Chaos** (`CHAOS_DIRECTOR.md`)
 
 - PRNG produces the documented vector for seeds 0, 1 and 20260101.
-- Trigger ordering by action, then declaration order.
-- One fire per action; cooldown respected.
+- Trigger evaluation order (request → event → navigation → action), then declaration order.
+- At most one optional fire per action; guaranteed fires are exempt; cooldown respected.
 - Guaranteed instances fire before optional ones.
 - Budget never exceeded.
 - Solvability probe blocks an impossible mutation.
@@ -62,6 +62,7 @@ No test may require `DEEPSEEK_API_KEY`. Provider tests use a recorded transport;
 - The probe witness, converted into an order, satisfies every required assertion and constraint.
 - A guaranteed instance with an `onAction`, `onNavigation` or `onRequest` trigger is rejected.
 - A guaranteed `cart.item_added` trigger with `n != 1` is rejected as an anchor.
+- A guaranteed `network_storm` on any endpoint other than `checkout`, or without the `checkout.started` anchor, is rejected.
 - A direct POST to the confirm endpoint without the checkout session flag returns 409 and cannot bypass the checkout anchor.
 - `chaos.budget` below the guaranteed count is rejected.
 - A guaranteed instance fires before optional instances and is never skipped by cooldown or seeded choice.
@@ -70,7 +71,7 @@ No test may require `DEEPSEEK_API_KEY`. Provider tests use a recorded transport;
 
 **Contracts**
 
-- Manifest: unknown field, bad semver, weight ≤ 0, unknown check, unknown modifier, script referencing undeclared instance, duplicate instance id, `maxActions < parActions`.
+- Manifest: unknown field, bad semver, weight ≤ 0, unknown check, unknown modifier, instance with a missing or unsupported trigger, duplicate instance id, `maxActions ≤ parActions`.
 - Event: unknown type rejected; missing `seq`/`prev` rejected; hash mismatch rejected.
 - Tool: unknown tool, bad ref format, text > 500 chars, navigate with `//evil`, `\\`, `%2e%2e`, absolute URL.
 

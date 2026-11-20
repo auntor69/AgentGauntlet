@@ -37,7 +37,7 @@ Goal: `market.shopper` runs end to end with `BASELINE-01`, is verified, scored, 
 | T2.4 | Recorder and chain | T1.2, T1.4 | `apps/runner/src/recorder/*` | JSONL chain, frames, artifact registry, atomic writes | Chain verification; unknown type rejected |
 | T2.5 | Baseline adapter | T2.3 | `packages/missions/src/plans/*`, `apps/runner/src/agents/baseline.ts` | `shopper.v1` completes within par+8; no API key | Deterministic action count |
 | T2.6 | Evaluator and claim | T2.4 | `apps/runner/src/evaluator/*` | Three checks from M2 mission; status table; claim comparison | Scoring + liar fixture |
-| T2.7 | Run API and SSE | T1.3, T2.4 | `apps/runner/src/routes/*` | Create, read, stream, cancel; queue depth 1 | Queue, cancel, SSE order |
+| T2.7 | Run API and SSE | T1.3, T2.4 | `apps/runner/src/routes/*` | Create, read, stream, cancel; queue depth 5 | Queue, cancel, SSE order |
 | T2.8 | Minimal studio | T2.7 | `apps/studio/app/{page,runs,missions}/*` | Start a run, watch events and frames, see result | E2E baseline run |
 | T2.9 | Replay v0 | T2.8 | `apps/studio/app/runs/[id]/replay/*` | Timeline, frame at index, tool call/result | Load + scrub test |
 | T2.10 | Bundle seal and verify | T2.4 | `apps/runner/src/bundle/*`, CLI | `verify` passes untouched, fails on tamper | Four tamper cases |
@@ -54,7 +54,7 @@ Goal: `market.shopper` runs end to end with `BASELINE-01`, is verified, scored, 
 
 | ID | Objective | Depends on | Acceptance | Tests |
 |---|---|---|---|---|
-| T4.1 | Scheduler | T2.4 | PRNG, triggers, logical clock, one fire per action, events | Replay stream identical |
+| T4.1 | Scheduler | T2.4 | PRNG, triggers, logical clock, at most one optional fire per action, events | Replay stream identical |
 | T4.2 | Network and UI modifiers | T4.1 | `network_storm`, `ui_shift`; refs go stale; no CSS injection | Stale-ref recovery; 503 recovery |
 | T4.3 | State mutation and probe | T4.1, T2.1 | `stock_zero`, `price_set`; fulfillment-driven solvability probe with witness; revision increments | Probe witness satisfies assertions; impossible mutation blocked |
 | T4.4 | Popup modifier | T4.1, T2.1 | Accessible dialog; dismiss reachable; blocks page | Dismissal within 3 actions |
