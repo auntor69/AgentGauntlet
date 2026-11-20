@@ -1,0 +1,14 @@
+node_modules/
+.gauntlet/
+.env
+.env.*
+!.env.example
+dist/
+.next/
+out/
+coverage/
+playwright-report/
+test-results/
+*.tsbuildinfo
+*.log
+.DS_Store

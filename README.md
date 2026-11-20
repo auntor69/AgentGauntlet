@@ -4,10 +4,10 @@
 </p>
 
 <p align="center">
-  <code>pre-alpha</code> · <code>planning complete</code> · <code>MIT</code> · <code>local-first</code> · <code>$0 to run</code>
+  <code>pre-alpha</code> · <code>scaffold</code> · <code>MIT</code> · <code>local-first</code> · <code>$0 to run</code>
 </p>
 
-> **Status: pre-alpha.** The Season Zero blueprint is complete. **No application code exists yet** — there is no installable package, no running arena and no leaderboard. Everything below describes the specified system, not shipped behaviour.
+> **Status: pre-alpha.** The Season Zero blueprint is merged and the npm-workspace scaffold exists. **No runnable arena yet** — there is no market, runner or studio process, and no installable application. Everything below describes the specified system, not shipped behaviour.
 
 ## What Agent Gauntlet is
 
@@ -84,7 +84,7 @@ A run is isolated: its own market process on a random loopback port, its own bro
 
 Real model inference is **not** free and this README will never pretend it is. Season Zero needs no cloud service, no hosted runner, no Turso, no Docker and no paid account. Estimated cost of a DeepSeek run is roughly **$0.02–0.05** at current pricing; the exact figure is computed per run from the provider's reported usage and stored with the run.
 
-## Repository layout (planned)
+## Repository layout
 
 ```
 apps/studio          Next.js UI and same-origin API proxy
@@ -94,6 +94,20 @@ packages/contracts   Versioned schemas and shared types
 packages/missions    Season Zero manifests and reference plans
 docs/                The Season Zero blueprint
 ```
+
+## Development
+
+The repository currently contains the M1 workspace scaffold only. The runner, market and studio are not runnable yet.
+
+Requirements: Node.js 26 LTS and npm 11+.
+
+```bash
+npm install
+npm run typecheck
+npm run lint
+```
+
+`npm run dev`, the browser install and the baseline mission arrive in later M1/M2 tasks.
 
 ## Documentation
 
