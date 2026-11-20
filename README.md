@@ -105,6 +105,7 @@ Requirements: Node.js 26 LTS and npm 11+.
 npm install
 npm run typecheck
 npm run lint
+npm test
 ```
 
 `npm run dev`, the browser install and the baseline mission arrive in later M1/M2 tasks.
