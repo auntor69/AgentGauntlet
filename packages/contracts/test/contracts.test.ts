@@ -469,6 +469,10 @@ test("observation schema enforces refs, caps and state shape", () => {
   });
   rejects(observationSchema, {
     ...validObservation,
+    elements: [{ ...validObservation.elements[0], ref: "e0" }],
+  });
+  rejects(observationSchema, {
+    ...validObservation,
     elements: Array.from({ length: 121 }, (_, index) => ({
       ref: `e${index + 1}`,
       role: "button",
@@ -512,6 +516,13 @@ test("tool calls validate per-tool args and navigation paths", () => {
     tool: "type",
     args: { ref: "e2", text: "x".repeat(501) },
   });
+  for (const ref of ["e0", "x7", "e-1", "ref"]) {
+    rejects(toolCallSchema, {
+      schemaVersion: "gauntlet.tool.v1",
+      tool: "click",
+      args: { ref },
+    });
+  }
   rejects(toolCallSchema, {
     schemaVersion: "gauntlet.tool.v1",
     tool: "wait",

@@ -38,6 +38,11 @@ jobs:
       - name: Install Playwright Chromium
         run: npx playwright install --with-deps chromium
 
+      # Ubuntu 24.04 restricts unprivileged user namespaces, which Chromium's
+      # sandbox needs. Relax the host restriction instead of disabling the sandbox.
+      - name: Enable Chromium sandbox
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+
       - run: npm run typecheck
       - run: npm run lint
       - run: npm test

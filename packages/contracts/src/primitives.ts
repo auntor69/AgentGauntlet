@@ -48,6 +48,10 @@ export const safeRelPathSchema = z
     "Expected a relative path without traversal",
   );
 
+export const elementRefSchema = z
+  .string()
+  .regex(/^e[1-9]\d*$/, "Expected an element ref like e1");
+
 export const marketPathSchema = z
   .string()
   .min(1)
