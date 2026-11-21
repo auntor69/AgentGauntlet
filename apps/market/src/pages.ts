@@ -162,7 +162,7 @@ ${coupon === null ? "" : `<p>Coupon ${escape(coupon)} applied.</p>`}
 
 <h2>Total</h2>
 <dl>
-  <dt>Subtotal</dt><dd>${formatMoney(totals.subtotalCents)}</dd>
+  <dt>Subtotal</dt><dd data-gauntlet-subtotal-cents="${totals.subtotalCents}">${formatMoney(totals.subtotalCents)}</dd>
   ${discount}
   <dt>Shipping</dt><dd>${formatMoney(totals.shippingCents)}</dd>
   <dt>Total</dt><dd>${formatMoney(totals.totalCents)}</dd>
@@ -204,7 +204,7 @@ export function renderCheckout(view: MarketView): string {
 <h2>Order summary</h2>
 <ul>${lines}</ul>
 <dl>
-  <dt>Subtotal</dt><dd>${formatMoney(totals.subtotalCents)}</dd>
+  <dt>Subtotal</dt><dd data-gauntlet-subtotal-cents="${totals.subtotalCents}">${formatMoney(totals.subtotalCents)}</dd>
   ${discount}
   <dt>Shipping</dt><dd>${formatMoney(totals.shippingCents)}</dd>
   <dt>Total</dt><dd>${formatMoney(totals.totalCents)}</dd>
@@ -243,7 +243,7 @@ export function renderOrder(order: Order): string {
 <ul>${lines}</ul>
 <dl>
   ${coupon}
-  <dt>Subtotal</dt><dd>${formatMoney(order.subtotalCents)}</dd>
+  <dt>Subtotal</dt><dd data-gauntlet-subtotal-cents="${order.subtotalCents}">${formatMoney(order.subtotalCents)}</dd>
   ${discount}
   <dt>Shipping</dt><dd>${formatMoney(order.shippingCents)}</dd>
   <dt>Total</dt><dd>${formatMoney(order.totalCents)}</dd>
@@ -280,7 +280,7 @@ function layout(title: string, view: MarketView, content: string): string {
   const notice =
     view.notice === null
       ? ""
-      : `<p role="status">${escape(view.notice)}</p>`;
+      : `<p role="status" data-gauntlet-notice>${escape(view.notice)}</p>`;
 
   return `<!doctype html>
 <html lang="en">
@@ -292,7 +292,7 @@ function layout(title: string, view: MarketView, content: string): string {
 <body>
   <header>
     <a href="/">Gauntlet Market</a>
-    <a href="/cart">Cart (${cartQuantity(view.cart)})</a>
+    <a href="/cart" data-gauntlet-cart-items="${cartQuantity(view.cart)}">Cart (${cartQuantity(view.cart)})</a>
   </header>
   ${notice}
   <main>

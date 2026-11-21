@@ -8,6 +8,7 @@ import {
   fulfillmentSchema,
   marketStateSchema,
   missionSchema,
+  observationSchema,
   toolCallSchema,
 } from "../src/index.ts";
 
@@ -434,6 +435,54 @@ test("bundle schema rejects unsafe artifact paths and counts", () => {
     artifacts: [{ relPath: "events.jsonl", bytes: -1, sha256: "abc" }],
   });
   rejects(bundleSchema, { ...validBundle, extra: true });
+});
+
+const validObservation = {
+  schemaVersion: "gauntlet.observation.v1",
+  url: "/cart",
+  title: "Your cart",
+  state: {
+    cartItems: 2,
+    subtotalCents: 3600,
+    notice: "2 items added",
+  },
+  elements: [
+    { ref: "e1", role: "heading", name: "Your cart", level: 1 },
+    {
+      ref: "e2",
+      role: "button",
+      name: "Remove",
+      states: ["disabled"],
+    },
+    { ref: "e3", role: "textbox", name: "Search", value: "mug" },
+  ],
+  counts: { interactiveShown: 2, interactiveTotal: 2, textChars: 24 },
+  text: "Your cart 2 items added",
+  truncated: false,
+};
+
+test("observation schema enforces refs, caps and state shape", () => {
+  accepts(observationSchema, validObservation);
+  rejects(observationSchema, {
+    ...validObservation,
+    elements: [{ ...validObservation.elements[0], ref: "element-1" }],
+  });
+  rejects(observationSchema, {
+    ...validObservation,
+    elements: Array.from({ length: 121 }, (_, index) => ({
+      ref: `e${index + 1}`,
+      role: "button",
+      name: "Button",
+    })),
+  });
+  rejects(observationSchema, {
+    ...validObservation,
+    text: "x".repeat(1501),
+  });
+  rejects(observationSchema, {
+    ...validObservation,
+    state: { ...validObservation.state, extra: true },
+  });
 });
 
 test("tool calls validate per-tool args and navigation paths", () => {
