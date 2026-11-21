@@ -15,6 +15,7 @@ export const cartLineSchema = z.strictObject({
   sku: z.string().min(1),
   qty: z.number().int().positive(),
 });
+export type CatalogItem = z.infer<typeof catalogItemSchema>;
 export type CartLine = z.infer<typeof cartLineSchema>;
 
 export const appliedCouponSchema = z.strictObject({
@@ -22,6 +23,8 @@ export const appliedCouponSchema = z.strictObject({
   rate: z.number().finite().min(0).max(1),
   discountCents: z.number().int().nonnegative(),
 });
+
+export type AppliedCoupon = z.infer<typeof appliedCouponSchema>;
 
 export const orderLineSchema = z.strictObject({
   sku: z.string().min(1),

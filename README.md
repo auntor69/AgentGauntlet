@@ -7,7 +7,7 @@
   <code>pre-alpha</code> · <code>scaffold</code> · <code>MIT</code> · <code>local-first</code> · <code>$0 to run</code>
 </p>
 
-> **Status: pre-alpha.** The Season Zero blueprint is merged, the npm-workspace scaffold and contracts exist, the runner serves a loopback health check, and `npm run dev` starts it with a studio placeholder. **No runnable arena yet** — there is no market process or arena UI, no mission can run, and there is no installable application. Everything below describes the specified system, not shipped behaviour.
+> **Status: pre-alpha.** The Season Zero blueprint is merged, the npm-workspace scaffold and contracts exist, the runner serves a loopback health check, `npm run dev` starts it with a studio placeholder, and the market storefront core runs standalone. **No runnable arena yet** — there is no run loop or arena UI, no mission can run, and there is no installable application. Everything below describes the specified system, not shipped behaviour.
 
 ## What Agent Gauntlet is
 
@@ -97,7 +97,7 @@ docs/                The Season Zero blueprint
 
 ## Development
 
-The runner and a studio placeholder are runnable; the market is not, so no mission can run yet.
+The runner, studio placeholder and market storefront core are runnable; there is no run loop yet, so no mission can run.
 
 Requirements: Node.js 26 LTS and npm 11+.
 
@@ -109,7 +109,7 @@ npm test
 npm run dev
 ```
 
-`npm run dev` starts the runner on `127.0.0.1:4319` and the studio placeholder on `localhost:3000`; Ctrl-C stops both. The runner can also be started alone with `npm run start --workspace @agent-gauntlet/runner`; it writes a `0600` token to `.gauntlet/runner.token` and serves `GET /v1/health`. The browser install, arena UI and baseline mission arrive in later M2 tasks.
+`npm run dev` starts the runner on `127.0.0.1:4319` and the studio placeholder on `localhost:3000`; Ctrl-C stops both. The runner can also be started alone with `npm run start --workspace @agent-gauntlet/runner`; it writes a `0600` token to `.gauntlet/runner.token` and serves `GET /v1/health`. The market core runs alone with `npm run start --workspace @agent-gauntlet/market` on port `4320`. The browser install, arena UI and baseline mission arrive in later M2 tasks.
 
 ## Documentation
 

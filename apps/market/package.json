@@ -4,6 +4,11 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "start": "node src/index.ts",
+    "test": "node --test test/*.test.ts",
     "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@agent-gauntlet/contracts": "0.0.0"
   }
 }
