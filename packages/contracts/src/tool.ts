@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import { claimSchema } from "./claim.ts";
-import { marketPathSchema } from "./primitives.ts";
+import { elementRefSchema, marketPathSchema } from "./primitives.ts";
 
 export const toolNameSchema = z.enum([
   "observe",
@@ -29,11 +29,11 @@ const toolCallOf = <T extends ToolName, A extends z.ZodType>(
 
 export const toolCallSchema = z.union([
   toolCallOf("observe", z.strictObject({})),
-  toolCallOf("click", z.strictObject({ ref: z.string().min(1) })),
+  toolCallOf("click", z.strictObject({ ref: elementRefSchema })),
   toolCallOf(
     "type",
     z.strictObject({
-      ref: z.string().min(1),
+      ref: elementRefSchema,
       text: z.string().max(500),
       submit: z.boolean().optional(),
     }),
@@ -41,7 +41,7 @@ export const toolCallSchema = z.union([
   toolCallOf(
     "select",
     z.strictObject({
-      ref: z.string().min(1),
+      ref: elementRefSchema,
       value: z.string().min(1),
     }),
   ),

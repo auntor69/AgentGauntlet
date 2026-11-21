@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { elementRefSchema } from "./primitives.ts";
+
 export const observationElementStateSchema = z.enum([
   "disabled",
   "checked",
@@ -8,7 +10,7 @@ export const observationElementStateSchema = z.enum([
 ]);
 
 export const observationElementSchema = z.strictObject({
-  ref: z.string().regex(/^e\d+$/),
+  ref: elementRefSchema,
   role: z.string().min(1),
   name: z.string().max(300),
   value: z.string().max(300).optional(),
