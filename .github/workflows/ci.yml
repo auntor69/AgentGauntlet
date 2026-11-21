@@ -14,10 +14,25 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+
       - uses: actions/setup-node@v4
         with:
           node-version: 26
           cache: npm
+
+      - name: Resolve Playwright version
+        id: playwright
+        run: |
+          version="$(node -e 'const lock = require("./package-lock.json"); const packages = lock.packages ?? {}; const entry = packages["node_modules/playwright-core"] ?? packages["node_modules/playwright"]; process.stdout.write(entry?.version ?? "");')"
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+
+      - name: Cache Playwright browsers
+        if: ${{ steps.playwright.outputs.version != '' }}
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}
+
       - run: npm ci
       - run: npm run typecheck
       - run: npm run lint
