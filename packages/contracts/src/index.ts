@@ -6,5 +6,6 @@ export * from "./event.ts";
 export * from "./fulfillment.ts";
 export * from "./market.ts";
 export * from "./mission.ts";
+export * from "./observation.ts";
 export * from "./primitives.ts";
 export * from "./tool.ts";
