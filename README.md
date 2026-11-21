@@ -7,7 +7,7 @@
   <code>pre-alpha</code> · <code>scaffold</code> · <code>MIT</code> · <code>local-first</code> · <code>$0 to run</code>
 </p>
 
-> **Status: pre-alpha.** The Season Zero blueprint is merged and the npm-workspace scaffold exists. **No runnable arena yet** — there is no market, runner or studio process, and no installable application. Everything below describes the specified system, not shipped behaviour.
+> **Status: pre-alpha.** The Season Zero blueprint is merged, the npm-workspace scaffold and contracts exist, and the runner serves a loopback health check. **No runnable arena yet** — there is no market or studio process, no mission can run, and there is no installable application. Everything below describes the specified system, not shipped behaviour.
 
 ## What Agent Gauntlet is
 
@@ -97,7 +97,7 @@ docs/                The Season Zero blueprint
 
 ## Development
 
-The repository currently contains the M1 workspace scaffold only. The runner, market and studio are not runnable yet.
+The runner skeleton is runnable; the market and studio are not, so no mission can run yet.
 
 Requirements: Node.js 26 LTS and npm 11+.
 
@@ -106,9 +106,10 @@ npm install
 npm run typecheck
 npm run lint
 npm test
+npm run start --workspace @agent-gauntlet/runner
 ```
 
-`npm run dev`, the browser install and the baseline mission arrive in later M1/M2 tasks.
+The runner binds `127.0.0.1:4319`, writes a `0600` token to `.gauntlet/runner.token` and serves `GET /v1/health`. `npm run dev`, the browser install and the baseline mission arrive in later M1/M2 tasks.
 
 ## Documentation
 
