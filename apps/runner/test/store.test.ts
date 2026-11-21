@@ -1,0 +1,190 @@
+import assert from "node:assert/strict";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import test from "node:test";
+
+import {
+  openDatabase,
+  openRunnerStore,
+  migrate,
+  type RunnerStore,
+  getRun,
+  insertArtifact,
+  insertAssertionResult,
+  insertRun,
+  listArtifacts,
+  listAssertionResults,
+  type NewRun,
+} from "../src/store/index.ts";
+
+const run: NewRun = {
+  id: "run-1",
+  createdAt: "2026-11-21T00:00:00.000Z",
+  missionId: "market.shopper",
+  missionVersion: "1.0.0",
+  missionHash: "sha256:mission",
+  evaluatorVersion: "eval.v1",
+  modifierRegistryVersion: "modifiers.v1",
+  marketVersion: "market.v1",
+  arena: "market",
+  agentId: "baseline-01",
+  provider: "scripted",
+  seed: 20260101,
+  status: "QUEUED",
+};
+
+function withStore(runTest: (store: RunnerStore) => void): void {
+  const dataDir = mkdtempSync(join(tmpdir(), "gauntlet-store-"));
+  const store = openRunnerStore(dataDir);
+  try {
+    runTest(store);
+  } finally {
+    store.close();
+    rmSync(dataDir, { recursive: true, force: true });
+  }
+}
+
+test("migrations apply once and record their version", () => {
+  const dataDir = mkdtempSync(join(tmpdir(), "gauntlet-store-"));
+  const db = openDatabase(join(dataDir, "gauntlet.db"));
+  try {
+    assert.equal(migrate(db), 1);
+    assert.equal(migrate(db), 0);
+
+    const rows = db.prepare("SELECT version FROM schema_migrations").all();
+    assert.equal(rows.length, 1);
+    assert.equal(rows[0]?.version, 1);
+  } finally {
+    db.close();
+    rmSync(dataDir, { recursive: true, force: true });
+  }
+});
+
+test("store uses WAL, enforces foreign keys and waits on locks", () => {
+  withStore((store) => {
+    assert.equal(
+      store.db.prepare("PRAGMA journal_mode").get()?.journal_mode,
+      "wal",
+    );
+    assert.equal(
+      store.db.prepare("PRAGMA foreign_keys").get()?.foreign_keys,
+      1,
+    );
+    assert.equal(store.db.prepare("PRAGMA busy_timeout").get()?.timeout, 5000);
+  });
+});
+
+test("runs round-trip with documented defaults", () => {
+  withStore((store) => {
+    insertRun(store.db, run);
+
+    assert.deepEqual(getRun(store.db, "run-1"), {
+      ...run,
+      startedAt: null,
+      finishedAt: null,
+      pricingSnapshotId: null,
+      model: null,
+      actions: 0,
+      durationMs: null,
+      score: null,
+      completion: null,
+      recovery: null,
+      efficiency: null,
+      safety: null,
+      claimOutcome: null,
+      falseVictory: false,
+      bundleHash: null,
+      eventCount: 0,
+      artifactBytes: 0,
+      errorCode: null,
+    });
+    assert.equal(getRun(store.db, "missing"), null);
+    assert.throws(() => insertRun(store.db, run), /UNIQUE/);
+  });
+});
+
+test("assertion results and artifacts insert, read and cascade", () => {
+  withStore((store) => {
+    insertRun(store.db, run);
+
+    insertAssertionResult(store.db, {
+      runId: run.id,
+      assertionId: "order-placed",
+      kind: "required",
+      passed: true,
+      weight: 2,
+      points: 2,
+      observed: "1 order",
+      expected: "1 order",
+    });
+    insertAssertionResult(store.db, {
+      runId: run.id,
+      assertionId: "budget",
+      kind: "constraint",
+      passed: false,
+      weight: 1,
+      points: 0,
+      observed: null,
+      expected: null,
+    });
+    insertArtifact(store.db, {
+      runId: run.id,
+      kind: "events",
+      relPath: "events.jsonl",
+      bytes: 1234,
+      sha256: "sha256:events",
+    });
+
+    assert.deepEqual(listAssertionResults(store.db, run.id), [
+      {
+        runId: run.id,
+        assertionId: "budget",
+        kind: "constraint",
+        passed: false,
+        weight: 1,
+        points: 0,
+        observed: null,
+        expected: null,
+      },
+      {
+        runId: run.id,
+        assertionId: "order-placed",
+        kind: "required",
+        passed: true,
+        weight: 2,
+        points: 2,
+        observed: "1 order",
+        expected: "1 order",
+      },
+    ]);
+    assert.deepEqual(listArtifacts(store.db, run.id), [
+      {
+        runId: run.id,
+        kind: "events",
+        relPath: "events.jsonl",
+        bytes: 1234,
+        sha256: "sha256:events",
+      },
+    ]);
+
+    assert.throws(
+      () =>
+        insertAssertionResult(store.db, {
+          runId: "missing-run",
+          assertionId: "orphan",
+          kind: "required",
+          passed: true,
+          weight: 1,
+          points: 1,
+          observed: null,
+          expected: null,
+        }),
+      /FOREIGN KEY/,
+    );
+
+    store.db.prepare("DELETE FROM runs WHERE id = ?").run(run.id);
+    assert.deepEqual(listAssertionResults(store.db, run.id), []);
+    assert.deepEqual(listArtifacts(store.db, run.id), []);
+  });
+});
