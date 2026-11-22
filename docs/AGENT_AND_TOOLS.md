@@ -224,7 +224,7 @@ A deterministic, scripted agent that implements the same interface and needs no 
 3. give a zero-cost demonstration of the arena;
 4. act as a regression oracle when the market or evaluator changes.
 
-It is a state machine over observations: find by role and accessible name, verify state before acting, and follow the mission's reference plan. Each mission has one registered plan (`shopper.v1`, `coupon-panic.v1`, …). If an expected element is missing, it records a failure rather than guessing.
+It is a state machine over observations: find by role and accessible name, verify state before acting, and follow the mission's reference plan. Each mission has one registered plan (`shopper.v1`, `coupon-panic.v1`, …). If an expected element is missing, it records a failure rather than guessing. Season Zero currently registers `shopper.v1` in `packages/missions/src/plans/shopper.ts`; the adapter is `apps/runner/src/agents/baseline.ts`.
 
 ## 9. Adapter conformance suite
 
