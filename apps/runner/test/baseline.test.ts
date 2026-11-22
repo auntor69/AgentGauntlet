@@ -28,6 +28,8 @@ type ShopperRun = {
   observation: Observation;
 };
 
+const SHOPPER_PAR_ACTIONS = 5;
+
 const brief: MissionBrief = {
   missionId: "market.shopper",
   title: "The Shopper",
@@ -228,7 +230,10 @@ test("shopper.v1 completes deterministically with BASELINE-01", async () => {
   assert.ok(first !== undefined && second !== undefined);
   assert.equal(first.actions, second.actions);
   assert.equal(first.actions, 5);
-  assert.ok(first.actions <= 18, "baseline exceeded parActions + 8");
+  assert.ok(
+    first.actions <= SHOPPER_PAR_ACTIONS + 8,
+    "baseline exceeded parActions + 8",
+  );
   assert.equal(first.claim.outcome, "success");
   assert.equal(first.claim.evidence[0]?.url, "/order/ord_1");
   assert.match(first.observation.text, /Order confirmed/);

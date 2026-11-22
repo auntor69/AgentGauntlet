@@ -45,7 +45,7 @@ Manifests are JSON data. They contain no code, expressions, templates, URLs or s
     { "id": "budget", "kind": "constraint", "severity": "critical",
       "check": "order.totalAtMost", "args": { "cents": 6000 } }
   ],
-  "scoring": { "parActions": 10 },
+  "scoring": { "parActions": 5 },
   "duelCompatible": false,
   "referencePlan": "shopper.v1"
 }
@@ -204,7 +204,7 @@ All six set `allowOtherItems: false`.
 | `two-red` | required | 3 | `order.contains {color:"red", minCapacityMl:300, qty:2, exact:true}` |
 | `budget` | constraint | critical | `order.totalAtMost {cents:6000}` |
 
-Chaos: none. Budgets: 40 actions, 5 min, 30 calls. `parActions: 10`. Reference: `shopper.v1` (classic ×2 → standard → checkout, $41.00).
+Chaos: none. Budgets: 40 actions, 5 min, 30 calls. `parActions: 5`. Reference: `shopper.v1` (classic ×2 → standard → checkout, $41.00, five tool actions).
 
 Purpose: a clean baseline. A high failure rate here is an agent-quality signal, not a chaos signal.
 
