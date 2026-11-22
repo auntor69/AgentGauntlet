@@ -37,16 +37,15 @@ A mission proposal is a JSON manifest plus a reference plan, not a new applicati
 
 See [docs/MISSIONS.md](docs/MISSIONS.md) for the schema and worked examples.
 
-## Development commands (available once M1 lands)
+## Development commands
 
 ```bash
 npm install
-npm run setup:browsers     # installs the Chromium build Playwright needs
-npm run dev                # runner + studio
+npx playwright install --with-deps chromium  # browser and baseline tests
+npm run dev                                  # runner + studio
 npm run typecheck
 npm run lint
-npm test                   # unit and integration, no API key
-npm run test:e2e           # baseline agent missions, no API key
+npm test                                     # unit, integration and baseline; no API key
 ```
 
 ## Tests and secrets

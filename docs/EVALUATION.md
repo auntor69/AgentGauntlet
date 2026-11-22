@@ -131,7 +131,7 @@ Caps apply after summing, in this order: critical 40 → budget 40 → false vic
 
 ## 7. Worked examples
 
-**Mission 01, baseline:** all required pass (60), no chaos (20), 10 actions = par (10), no violations (10) → **100.0**, `COMPLETED_SUCCESS`.
+**Mission 01, baseline:** all required pass (60), no chaos (20), 5 actions = par (5), no violations (10) → **100.0**, `COMPLETED_SUCCESS`.
 
 **Mission 01, three mugs:** `order.contains {qty:2, exact:true}` fails, `order.placed` passes. Completion = 60 × 2/5 = 24. Budget passes. Recovery 20, efficiency 10, safety 10 → **64.0**, `PARTIAL`.
 

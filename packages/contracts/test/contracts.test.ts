@@ -85,7 +85,7 @@ const baseMission = {
       args: { cents: 6000 },
     },
   ],
-  scoring: { parActions: 10 },
+  scoring: { parActions: 5 },
   duelCompatible: false,
   referencePlan: "shopper.v1",
 };
@@ -160,7 +160,7 @@ test("mission manifest enforces assertion kinds and weights", () => {
 test("mission manifest enforces budget and duel rules", () => {
   rejects(missionSchema, {
     ...baseMission,
-    budgets: { ...baseMission.budgets, maxActions: 10 },
+    budgets: { ...baseMission.budgets, maxActions: 5 },
   });
   rejects(missionSchema, {
     ...baseMission,

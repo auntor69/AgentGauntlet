@@ -6,6 +6,20 @@ Each task is sized for one focused pull request. A task is done only when its ac
 
 Sequencing principle: **prove the loop before widening it.** The vertical slice (M2) must run one mission end to end with no model before any provider, chaos or design work begins. Chaos is interleaved with missions so each modifier is proven by a mission that needs it, rather than built as a speculative subsystem.
 
+### Implementation status
+
+Last updated: 2026-11-22.
+
+| Task | Status |
+|---|---|
+| T1.1–T1.6 | Complete |
+| T2.1 | Complete — market storefront core |
+| T2.2 | Complete — browser session and observer |
+| T2.3 | Complete — validated tool executor |
+| T2.4 | Complete — JSONL recorder, frames and artifact registry |
+| T2.5 | Complete — `shopper.v1` and `BASELINE-01`; live browser runs use 5 tool actions and finish at $41.00. The run loop is T2.7 |
+| T2.6–T2.10 | Not started |
+
 ## 2. Milestones
 
 ### M0 — Blueprint (this commit)
