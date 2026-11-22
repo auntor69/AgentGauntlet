@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "@agent-gauntlet/contracts": "0.0.0",
+    "@agent-gauntlet/missions": "0.0.0",
     "playwright": "^1.65.1"
   }
 }

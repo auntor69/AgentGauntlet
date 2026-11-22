@@ -4,10 +4,10 @@
 </p>
 
 <p align="center">
-  <code>pre-alpha</code> · <code>scaffold</code> · <code>MIT</code> · <code>local-first</code> · <code>$0 to run</code>
+  <code>pre-alpha</code> · <code>M2 in progress</code> · <code>MIT</code> · <code>local-first</code> · <code>$0 to run</code>
 </p>
 
-> **Status: pre-alpha.** The Season Zero blueprint is merged, the npm-workspace scaffold and contracts exist, the runner serves a loopback health check, `npm run dev` starts it with a studio placeholder, and the market storefront core runs standalone. **No runnable arena yet** — there is no run loop or arena UI, no mission can run, and there is no installable application. Everything below describes the specified system, not shipped behaviour.
+> **Status: pre-alpha.** The Season Zero blueprint is merged, the npm-workspace scaffold and contracts exist, the runner serves a loopback health check, `npm run dev` starts it with a studio placeholder, and the market storefront core runs standalone. The hardened Chromium session and observer, validated tool executor, hash-chained recorder, and the `shopper.v1` reference plan with the deterministic `BASELINE-01` adapter are implemented and tested. **No runnable arena yet** — the run loop/API, evaluator, arena UI and bundle verification are still missing, so no mission can run through the product. Everything below describes the specified system, with the verified foundations called out where they exist.
 
 ## What Agent Gauntlet is
 
@@ -97,19 +97,20 @@ docs/                The Season Zero blueprint
 
 ## Development
 
-The runner, studio placeholder and market storefront core are runnable; there is no run loop yet, so no mission can run.
+The runner, studio placeholder and market storefront core are runnable. The browser session, observer, tool executor, recorder and `shopper.v1` baseline adapter are implemented and tested, but there is no run loop yet, so no mission can run end to end.
 
-Requirements: Node.js 26 LTS and npm 11+.
+Requirements: Node.js 26 LTS, npm 11+ and Playwright's Chromium for the browser and baseline tests.
 
 ```bash
 npm install
+npx playwright install --with-deps chromium
 npm run typecheck
 npm run lint
 npm test
 npm run dev
 ```
 
-`npm run dev` starts the runner on `127.0.0.1:4319` and the studio placeholder on `localhost:3000`; Ctrl-C stops both. The runner can also be started alone with `npm run start --workspace @agent-gauntlet/runner`; it writes a `0600` token to `.gauntlet/runner.token` and serves `GET /v1/health`. The market core runs alone with `npm run start --workspace @agent-gauntlet/market` on port `4320`. The browser install, arena UI and baseline mission arrive in later M2 tasks.
+Install Chromium once after `npm install`; the browser tests and the `BASELINE-01` live run need it. `npm run dev` starts the runner on `127.0.0.1:4319` and the studio placeholder on `localhost:3000`; Ctrl-C stops both. The runner can also be started alone with `npm run start --workspace @agent-gauntlet/runner`; it writes a `0600` token to `.gauntlet/runner.token` and serves `GET /v1/health`. The market core runs alone with `npm run start --workspace @agent-gauntlet/market` on port `4320`. The run API, evaluator, arena UI and bundle verification arrive in later M2 tasks.
 
 ## Documentation
 
