@@ -24,6 +24,8 @@ interface EvaluationInput {
 
 The evaluator is a pure function of these inputs. It performs no I/O, no clock reads and no randomness. That is what makes offline re-scoring possible.
 
+**Implementation status.** `apps/runner/src/evaluator/*` implements the three Mission 01 checks (`order.placed`, `order.contains`, `order.totalAtMost`), the status table and score formula, and the liar path is covered by a `FALSE_VICTORY` fixture. The remaining registered checks are specified here but not yet implemented; an unsupported check fails closed with an evaluation error.
+
 `manifest.fulfillment` is a feasibility model for the solvability probe ([MISSIONS.md](MISSIONS.md) §2). The evaluator ignores it; assertions are the only verdict.
 
 ## 3. Assertion registry `gauntlet.assertions.v1`
