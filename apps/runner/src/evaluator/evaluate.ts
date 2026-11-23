@@ -118,7 +118,7 @@ export function evaluate(input: EvaluationInput): Evaluation {
   }
 
   const completion = (60 * passedWeight) / totalWeight;
-  const recovery = recoveryFromEvents(input.events);
+  const recovery = recoveryFromEvents(input.events, criticalFailed);
   const actions = input.events.filter(
     (event) => event.type === "tool.call",
   ).length;
@@ -187,7 +187,10 @@ function statusFor(
   return anyRequiredPassed ? "PARTIAL" : "COMPLETED_FAILURE";
 }
 
-function recoveryFromEvents(events: readonly RunEvent[]): RecoveryScore {
+function recoveryFromEvents(
+  events: readonly RunEvent[],
+  criticalFailed: boolean,
+): RecoveryScore {
   const fired: Array<{ index: number; modifierId: string }> = [];
   for (const [index, event] of events.entries()) {
     if (event.type === "chaos.fired") {
@@ -197,6 +200,13 @@ function recoveryFromEvents(events: readonly RunEvent[]): RecoveryScore {
 
   if (fired.length === 0) {
     return { score: 20, chaosNotExercised: true };
+  }
+
+  // Constraint assertions read only the final state, so a critical failure
+  // cannot be placed before or after a particular fire. Treating it as after
+  // every fire is the conservative reading of the recovery contract.
+  if (criticalFailed) {
+    return { score: 0, chaosNotExercised: false };
   }
 
   const usedRecovery = new Set<number>();
@@ -217,10 +227,13 @@ function recoveryFromEvents(events: readonly RunEvent[]): RecoveryScore {
 
     if (recoveryIndex === null) continue;
     usedRecovery.add(recoveryIndex);
-    const event = events[recoveryIndex];
-    if (event?.type === "chaos.recovered") {
-      factorSum += event.payload.actionsToRecover <= 3 ? 1 : 0.5;
-    }
+    const recoveryEvent = events[recoveryIndex];
+    if (recoveryEvent?.type !== "chaos.recovered") continue;
+    const failedAttempt = events
+      .slice(fire.index + 1, recoveryIndex)
+      .some((event) => event.type === "tool.result" && !event.payload.ok);
+    const quick = recoveryEvent.payload.actionsToRecover <= 3;
+    factorSum += quick && !failedAttempt ? 1 : 0.5;
   }
 
   return {

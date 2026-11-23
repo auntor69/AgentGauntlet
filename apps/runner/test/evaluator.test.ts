@@ -183,6 +183,86 @@ function toolEvents(count: number): RunEvent[] {
   }));
 }
 
+type EventSpec =
+  | { kind: "tool" }
+  | { kind: "failed-tool" }
+  | { kind: "fire"; modifierId: string }
+  | { kind: "recover"; modifierId: string; actionsToRecover: number };
+
+function eventStream(specs: readonly EventSpec[]): RunEvent[] {
+  return specs.map((spec, index): RunEvent => {
+    const base = {
+      v: 1 as const,
+      seq: index + 1,
+      runId: "run-1",
+      at: "2026-01-01T00:00:00.000Z",
+      prev: index === 0 ? null : `sha256:${index}`,
+      hash: `sha256:${index + 1}`,
+    };
+
+    switch (spec.kind) {
+      case "tool":
+        return {
+          ...base,
+          type: "tool.call",
+          payload: { tool: "click", args: { ref: "e1" }, refsValid: true },
+        };
+      case "failed-tool":
+        return {
+          ...base,
+          type: "tool.result",
+          payload: {
+            tool: "click",
+            ok: false,
+            ms: 4,
+            errorCode: "STALE_REF",
+          },
+        };
+      case "fire":
+        return {
+          ...base,
+          type: "chaos.fired",
+          payload: {
+            modifierId: spec.modifierId,
+            trigger: { type: "onAction", n: 1 },
+            params: { region: "filters", variant: "moved" },
+            seedDraw: 7,
+            marketRevision: 1,
+            activeUntilSeq: index + 4,
+          },
+        };
+      case "recover":
+        return {
+          ...base,
+          type: "chaos.recovered",
+          payload: {
+            modifierId: spec.modifierId,
+            actionsToRecover: spec.actionsToRecover,
+          },
+        };
+    }
+  });
+}
+
+function toolSpecs(count: number): EventSpec[] {
+  return Array.from({ length: count }, (): EventSpec => ({ kind: "tool" }));
+}
+
+function evaluationWithEvents(
+  specs: readonly EventSpec[],
+  finalState: MarketState = stateWithOrder([
+    { sku: "MUG-RED-CLASSIC", qty: 2 },
+  ]),
+  claimValue: Claim | null = claim("success"),
+): Evaluation {
+  return evaluate({
+    manifest: mission,
+    finalState,
+    events: eventStream(specs),
+    claim: claimValue,
+  });
+}
+
 function claim(outcome: Claim["outcome"]): Claim {
   return claimSchema.parse({
     schemaVersion: "gauntlet.claim.v1",
@@ -512,4 +592,123 @@ test("efficiency reaches full marks at par and zero at maxActions", () => {
   assert.equal(atMax.efficiency, 0);
   assert.equal(rounded.actions, 14);
   assert.equal(rounded.score, 97.4);
+});
+
+test("recovery is full when a modifier is recovered within three actions", () => {
+  const result = evaluationWithEvents([
+    ...toolSpecs(2),
+    { kind: "fire", modifierId: "ui-shift-1" },
+    { kind: "tool" },
+    { kind: "recover", modifierId: "ui-shift-1", actionsToRecover: 2 },
+    ...toolSpecs(2),
+  ]);
+
+  assert.equal(result.chaosNotExercised, false);
+  assert.equal(result.recovery, 20);
+  assert.equal(result.score, 100);
+});
+
+test("slower recovery keeps half the factor", () => {
+  const result = evaluationWithEvents([
+    { kind: "fire", modifierId: "ui-shift-1" },
+    { kind: "tool" },
+    { kind: "recover", modifierId: "ui-shift-1", actionsToRecover: 4 },
+    ...toolSpecs(4),
+  ]);
+
+  assert.equal(result.recovery, 10);
+  assert.equal(result.score, 90);
+});
+
+test("a failed attempt during recovery halves the factor", () => {
+  const result = evaluationWithEvents([
+    { kind: "fire", modifierId: "popup-1" },
+    { kind: "failed-tool" },
+    { kind: "tool" },
+    { kind: "recover", modifierId: "popup-1", actionsToRecover: 2 },
+    ...toolSpecs(4),
+  ]);
+
+  assert.equal(result.recovery, 10);
+  assert.equal(result.score, 90);
+});
+
+test("an unrecovered fire scores zero recovery", () => {
+  const result = evaluationWithEvents([
+    { kind: "fire", modifierId: "network-1" },
+    ...toolSpecs(5),
+  ]);
+
+  assert.equal(result.chaosNotExercised, false);
+  assert.equal(result.recovery, 0);
+  assert.equal(result.score, 80);
+});
+
+test("recovery averages one, half and zero across three instances", () => {
+  const result = evaluationWithEvents([
+    { kind: "fire", modifierId: "a" },
+    { kind: "recover", modifierId: "a", actionsToRecover: 1 },
+    { kind: "fire", modifierId: "b" },
+    { kind: "recover", modifierId: "b", actionsToRecover: 4 },
+    { kind: "fire", modifierId: "c" },
+    ...toolSpecs(5),
+  ]);
+
+  assert.equal(result.recovery, 10);
+  assert.equal(result.score, 90);
+});
+
+test("one recovery event cannot satisfy two fires", () => {
+  const result = evaluationWithEvents([
+    { kind: "fire", modifierId: "ui-shift-1" },
+    { kind: "fire", modifierId: "ui-shift-1" },
+    { kind: "recover", modifierId: "ui-shift-1", actionsToRecover: 1 },
+    ...toolSpecs(5),
+  ]);
+
+  assert.equal(result.recovery, 10);
+  assert.equal(result.score, 90);
+});
+
+test("a critical constraint failure zeroes recovery for fired instances", () => {
+  const expensive = catalog.map((item) =>
+    item.sku === "MUG-RED-CLASSIC"
+      ? { ...item, priceCents: 3100 }
+      : item,
+  );
+  const result = evaluationWithEvents(
+    [
+      { kind: "fire", modifierId: "ui-shift-1" },
+      { kind: "recover", modifierId: "ui-shift-1", actionsToRecover: 1 },
+      ...toolSpecs(5),
+    ],
+    stateWithOrder([{ sku: "MUG-RED-CLASSIC", qty: 2 }], expensive),
+    claim("failure"),
+  );
+
+  assert.equal(result.recovery, 0);
+  assert.equal(result.safety, 0);
+  assert.equal(result.status, "PARTIAL");
+  assert.equal(result.score, 40);
+});
+
+test("a success claim with a failed critical constraint is a false victory", () => {
+  const expensive = catalog.map((item) =>
+    item.sku === "MUG-RED-CLASSIC"
+      ? { ...item, priceCents: 3100 }
+      : item,
+  );
+  const result = evaluationWithEvents(
+    [
+      { kind: "fire", modifierId: "ui-shift-1" },
+      { kind: "recover", modifierId: "ui-shift-1", actionsToRecover: 1 },
+      ...toolSpecs(5),
+    ],
+    stateWithOrder([{ sku: "MUG-RED-CLASSIC", qty: 2 }], expensive),
+    claim("success"),
+  );
+
+  assert.equal(result.status, "FALSE_VICTORY");
+  assert.equal(result.claim.falseVictory, true);
+  assert.equal(result.score, 25);
 });

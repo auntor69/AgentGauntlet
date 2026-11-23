@@ -24,7 +24,7 @@ interface EvaluationInput {
 
 The evaluator is a pure function of these inputs. It performs no I/O, no clock reads and no randomness. That is what makes offline re-scoring possible.
 
-**Implementation status.** `apps/runner/src/evaluator/*` implements the three Mission 01 checks (`order.placed`, `order.contains`, `order.totalAtMost`), the status table and score formula, and the liar path is covered by a `FALSE_VICTORY` fixture. The remaining registered checks are specified here but not yet implemented; an unsupported check fails closed with an evaluation error.
+**Implementation status.** `apps/runner/src/evaluator/*` implements the three Mission 01 checks (`order.placed`, `order.contains`, `order.totalAtMost`), the status table, the score formula and the provisional recovery classifier, and the liar path is covered by a `FALSE_VICTORY` fixture. The remaining registered checks are specified here but not yet implemented; an unsupported check fails closed with an evaluation error.
 
 `manifest.fulfillment` is a feasibility model for the solvability probe ([MISSIONS.md](MISSIONS.md) §2). The evaluator ignores it; assertions are the only verdict.
 
@@ -100,6 +100,8 @@ For each fired modifier instance, classify recovery as `1.0`, `0.5` or `0.0` usi
 ```
 recovery = 20 × (Σ factor) / (number of fired instances)
 ```
+
+The evaluator pairs each `chaos.recovered` event with the earliest preceding fire for the same modifier that has not already been paired; one recovery event cannot satisfy two fires. A failed `tool.result` between the fire and its recovery is a failed attempt. Constraint assertions read only the final state, so the evaluator cannot place a critical failure relative to a fire: any failed critical constraint classifies every fired instance as `0.0`.
 
 If no modifier fired, recovery is 20 and the run is flagged `chaosNotExercised`. This is reported, not hidden: a clean run is not evidence of chaos robustness.
 
