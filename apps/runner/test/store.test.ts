@@ -9,6 +9,8 @@ import {
   openRunnerStore,
   migrate,
   type RunnerStore,
+  ORPHANED_RUN_ERROR_CODE,
+  failOrphanedRuns,
   finishRun,
   getRun,
   insertArtifact,
@@ -145,6 +147,31 @@ test("runs move from queued to running to a terminal summary", () => {
       listRuns(store.db).map((entry) => entry.id),
       [run.id],
     );
+  });
+});
+
+test("startup recovery fails only RUNNING rows", () => {
+  withStore((store) => {
+    insertRun(store.db, { ...run, id: "run-orphan" });
+    markRunStarted(store.db, "run-orphan", "2026-11-21T00:00:01.000Z");
+    insertRun(store.db, { ...run, id: "run-queued" });
+
+    const orphaned = failOrphanedRuns(
+      store.db,
+      "2026-11-23T06:00:00.000Z",
+    );
+    assert.equal(orphaned, 1);
+
+    const recovered = getRun(store.db, "run-orphan");
+    assert.equal(recovered?.status, "INFRA_ERROR");
+    assert.equal(recovered?.errorCode, ORPHANED_RUN_ERROR_CODE);
+    assert.equal(recovered?.finishedAt, "2026-11-23T06:00:00.000Z");
+    assert.equal(recovered?.startedAt, "2026-11-21T00:00:01.000Z");
+
+    const queued = getRun(store.db, "run-queued");
+    assert.equal(queued?.status, "QUEUED");
+    assert.equal(queued?.finishedAt, null);
+    assert.equal(queued?.errorCode, null);
   });
 });
 

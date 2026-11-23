@@ -29,6 +29,12 @@ import {
 
 const LOOPBACK_HOST = "127.0.0.1";
 const SSE_HEARTBEAT_MS = 15_000;
+const SSE_HEADERS = {
+  "Content-Type": "text/event-stream; charset=utf-8",
+  "Cache-Control": "no-store",
+  Connection: "keep-alive",
+  "X-Accel-Buffering": "no",
+};
 
 export type HealthResponse = {
   status: "ok";
@@ -440,12 +446,16 @@ function streamRun(
     return;
   }
 
-  response.writeHead(200, {
-    "Content-Type": "text/event-stream; charset=utf-8",
-    "Cache-Control": "no-store",
-    Connection: "keep-alive",
-    "X-Accel-Buffering": "no",
-  });
+  // A finished run emits no further terminal event. If the cursor is already
+  // at or past it, replay is empty and the stream must close instead of idling.
+  if (runs.isTerminal(id) && !initial.events.some(isTerminalEvent)) {
+    unsubscribe();
+    response.writeHead(200, SSE_HEADERS);
+    response.end();
+    return;
+  }
+
+  response.writeHead(200, SSE_HEADERS);
   response.flushHeaders();
 
   let lastSeq = after;

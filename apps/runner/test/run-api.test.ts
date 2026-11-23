@@ -28,7 +28,11 @@ import type {
 } from "../src/run/types.ts";
 import { createRunnerServer } from "../src/server.ts";
 import {
+  insertRun,
+  markRunStarted,
   openRunnerStore,
+  ORPHANED_RUN_ERROR_CODE,
+  type NewRun,
   type RunnerStore,
 } from "../src/store/index.ts";
 
@@ -62,9 +66,11 @@ type RequestOptions = {
 async function withApi(
   run: (api: Api) => Promise<void>,
   options: Partial<RunServiceOptions> = {},
+  prepare?: (store: RunnerStore) => void,
 ): Promise<void> {
   const dataDir = mkdtempSync(join(tmpdir(), "gauntlet-api-"));
   const store = openRunnerStore(dataDir);
+  prepare?.(store);
   const logger = createLogger({ level: "error", write: () => {} });
   const config: RunnerConfig = {
     dataDir,
@@ -178,6 +184,24 @@ function errorCode(body: unknown): string {
     return "";
   }
   return String(body.error.code);
+}
+
+function queuedRun(id: string): NewRun {
+  return {
+    id,
+    createdAt: "2026-11-23T05:00:00.000Z",
+    missionId: "market.shopper",
+    missionVersion: "1.0.0",
+    missionHash: "sha256:mission",
+    evaluatorVersion: "eval.v1",
+    modifierRegistryVersion: "modifiers.v1",
+    marketVersion: "market.v1",
+    arena: "market",
+    agentId: "baseline",
+    provider: "scripted",
+    seed: 20260101,
+    status: "QUEUED",
+  };
 }
 
 function successResult(actions = 0): RunExecutionResult {
@@ -426,6 +450,87 @@ test("SSE replays recorded events and streams live events in order", async () =>
       );
     },
     { executor },
+  );
+});
+
+test("SSE closes immediately when resuming a finished run at or past its terminal event", async () => {
+  const executor: RunExecutor = async () => successResult();
+
+  await withApi(
+    async ({ port }) => {
+      const created = await createRun(port);
+      await waitForRun(
+        port,
+        created.id,
+        (run) => run.status === "COMPLETED_SUCCESS",
+      );
+
+      const eventResponse = await request(
+        port,
+        `/v1/runs/${created.id}/events`,
+      );
+      const page = runEventPageSchema.parse(eventResponse.body);
+      const terminal = page.events.at(-1);
+      assert.equal(terminal?.type, "run.finished");
+      assert.ok(terminal !== undefined);
+
+      for (const after of [terminal.seq, terminal.seq + 10]) {
+        const response = await fetch(
+          `http://127.0.0.1:${port}/v1/runs/${created.id}/stream?after=${after}`,
+          { signal: AbortSignal.timeout(1000) },
+        );
+        assert.equal(response.status, 200);
+        assert.match(
+          response.headers.get("content-type") ?? "",
+          /text\/event-stream/,
+        );
+        assert.equal(await response.text(), "");
+      }
+
+      const replay = await fetch(
+        `http://127.0.0.1:${port}/v1/runs/${created.id}/stream`,
+        { signal: AbortSignal.timeout(1000) },
+      );
+      assert.equal(replay.status, 200);
+      assert.match(await replay.text(), /"type":"run.finished"/);
+    },
+    { executor },
+  );
+});
+
+test("startup marks RUNNING rows from a previous process as INFRA_ERROR", async () => {
+  const recoveredAt = new Date("2026-11-23T06:00:00.000Z");
+
+  await withApi(
+    async ({ port, service }) => {
+      const recovered = service.get("run-orphan");
+      assert.equal(recovered?.status, "INFRA_ERROR");
+      assert.equal(recovered?.errorCode, ORPHANED_RUN_ERROR_CODE);
+      assert.equal(recovered?.finishedAt, recoveredAt.toISOString());
+
+      const response = await request(port, "/v1/runs/run-orphan");
+      assert.equal(response.status, 200);
+      assert.equal(
+        runSummarySchema.parse(response.body).status,
+        "INFRA_ERROR",
+      );
+
+      const stream = await fetch(
+        `http://127.0.0.1:${port}/v1/runs/run-orphan/stream`,
+        { signal: AbortSignal.timeout(1000) },
+      );
+      assert.equal(stream.status, 200);
+      assert.equal(await stream.text(), "");
+    },
+    { now: () => recoveredAt },
+    (store) => {
+      insertRun(store.db, queuedRun("run-orphan"));
+      markRunStarted(
+        store.db,
+        "run-orphan",
+        "2026-11-23T05:00:01.000Z",
+      );
+    },
   );
 });
 

@@ -20,6 +20,7 @@ import {
 } from "../recorder/index.ts";
 import {
   deleteAssertionResults,
+  failOrphanedRuns,
   finishRun,
   getRun,
   insertAssertionResult,
@@ -108,6 +109,14 @@ export class RunService {
     this.now = options.now ?? (() => new Date());
     this.idFactory = options.idFactory ?? (() => `run-${randomUUID()}`);
     this.queueDepth = options.queueDepth ?? DEFAULT_QUEUE_DEPTH;
+
+    const orphaned = failOrphanedRuns(
+      this.store.db,
+      this.now().toISOString(),
+    );
+    if (orphaned > 0) {
+      this.logger.warn("run.orphaned", { count: orphaned });
+    }
   }
 
   create(request: CreateRunRequest): RunSummary {
@@ -183,6 +192,11 @@ export class RunService {
   get(id: string): RunSummary | null {
     const row = getRun(this.store.db, id);
     return row === null ? null : toSummary(row);
+  }
+
+  isTerminal(id: string): boolean {
+    const row = getRun(this.store.db, id);
+    return row !== null && row.status !== "QUEUED" && row.status !== "RUNNING";
   }
 
   list(limit = 100): RunSummary[] {

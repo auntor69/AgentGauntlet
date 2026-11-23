@@ -108,6 +108,24 @@ export function markRunStarted(
   ).run(startedAt, id);
 }
 
+export const ORPHANED_RUN_ERROR_CODE = "RUN_ORPHANED";
+
+// Only the runner writes run state, so a RUNNING row at startup has no live
+// executor behind it and must not remain claimable as an active run.
+export function failOrphanedRuns(
+  db: DatabaseSync,
+  finishedAt: string,
+): number {
+  const result = db
+    .prepare(`
+      UPDATE runs
+      SET status = 'INFRA_ERROR', finished_at = ?, error_code = ?
+      WHERE status = 'RUNNING'
+    `)
+    .run(finishedAt, ORPHANED_RUN_ERROR_CODE);
+  return Number(result.changes);
+}
+
 export type RunFinishPatch = {
   status: RunStatus;
   finishedAt: string;
