@@ -7,7 +7,7 @@
   <code>pre-alpha</code> · <code>M2 in progress</code> · <code>MIT</code> · <code>local-first</code> · <code>$0 to run</code>
 </p>
 
-> **Status: pre-alpha.** The Season Zero blueprint is merged, the npm-workspace scaffold and contracts exist, the runner serves a loopback health check, `npm run dev` starts it with a studio placeholder, and the market storefront core runs standalone. The hardened Chromium session and observer, validated tool executor, hash-chained recorder, `shopper.v1` reference plan with the deterministic `BASELINE-01` adapter, and the pure evaluator with claim comparison are implemented and tested. **No runnable arena yet** — the run loop/API, arena UI and bundle verification are still missing, so no mission can run through the product. Everything below describes the specified system, with the verified foundations called out where they exist.
+> **Status: pre-alpha.** The Season Zero blueprint is merged, the npm-workspace scaffold and contracts exist, `npm run dev` starts the runner with a studio placeholder, and the market storefront core runs standalone. The hardened Chromium session and observer, validated tool executor, hash-chained recorder, `shopper.v1` reference plan with the deterministic `BASELINE-01` adapter, the pure evaluator with claim comparison, and the loopback run API with SSE are implemented and tested. A mission can now run end to end through HTTP: `POST /v1/runs` spawns the market and browser, records evidence and evaluates the result. **No arena UI yet** — the studio, replay and bundle verification are still missing. Everything below describes the specified system, with the verified foundations called out where they exist.
 
 ## What Agent Gauntlet is
 
@@ -97,7 +97,7 @@ docs/                The Season Zero blueprint
 
 ## Development
 
-The runner, studio placeholder and market storefront core are runnable. The browser session, observer, tool executor, recorder, `shopper.v1` baseline adapter and evaluator are implemented and tested, but there is no run loop yet, so no mission can run end to end.
+The runner, studio placeholder and market storefront core are runnable. The browser session, observer, tool executor, recorder, `shopper.v1` baseline adapter, evaluator and run API are implemented and tested. A baseline mission can run end to end through the runner API; the arena UI is not built yet.
 
 Requirements: Node.js 26 LTS, npm 11+ and Playwright's Chromium for the browser and baseline tests.
 
@@ -110,7 +110,7 @@ npm test
 npm run dev
 ```
 
-Install Chromium once after `npm install`; the browser tests and the `BASELINE-01` live run need it. `npm run dev` starts the runner on `127.0.0.1:4319` and the studio placeholder on `localhost:3000`; Ctrl-C stops both. The runner can also be started alone with `npm run start --workspace @agent-gauntlet/runner`; it writes a `0600` token to `.gauntlet/runner.token` and serves `GET /v1/health`. The market core runs alone with `npm run start --workspace @agent-gauntlet/market` on port `4320`. The run API, arena UI and bundle verification arrive in later M2 tasks.
+Install Chromium once after `npm install`; the browser tests and the `BASELINE-01` live run need it. `npm run dev` starts the runner on `127.0.0.1:4319` and the studio placeholder on `localhost:3000`; Ctrl-C stops both. The runner can also be started alone with `npm run start --workspace @agent-gauntlet/runner`; it writes a `0600` token to `.gauntlet/runner.token` and serves the loopback API, including `POST /v1/runs` (token-gated), `GET /v1/runs/:id/events` and `GET /v1/runs/:id/stream` for SSE. The market core runs alone with `npm run start --workspace @agent-gauntlet/market` on port `4320`. The arena UI, replay and bundle verification arrive in later M2 tasks.
 
 ## Documentation
 

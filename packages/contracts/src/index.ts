@@ -1,3 +1,4 @@
+export * from "./api.ts";
 export * from "./assertions.ts";
 export * from "./bundle.ts";
 export * from "./chaos.ts";

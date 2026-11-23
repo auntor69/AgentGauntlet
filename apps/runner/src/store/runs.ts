@@ -89,6 +89,73 @@ export function getRun(db: DatabaseSync, id: string): RunRow | null {
   return row === undefined ? null : mapRun(row);
 }
 
+export function listRuns(db: DatabaseSync, limit = 100): RunRow[] {
+  return db
+    .prepare(
+      "SELECT * FROM runs ORDER BY created_at DESC, id DESC LIMIT ?",
+    )
+    .all(limit)
+    .map(mapRun);
+}
+
+export function markRunStarted(
+  db: DatabaseSync,
+  id: string,
+  startedAt: string,
+): void {
+  db.prepare(
+    "UPDATE runs SET status = 'RUNNING', started_at = ? WHERE id = ?",
+  ).run(startedAt, id);
+}
+
+export type RunFinishPatch = {
+  status: RunStatus;
+  finishedAt: string;
+  actions: number;
+  durationMs: number;
+  score: number | null;
+  completion: number | null;
+  recovery: number | null;
+  efficiency: number | null;
+  safety: number | null;
+  claimOutcome: Claim["outcome"] | null;
+  falseVictory: boolean;
+  eventCount: number;
+  artifactBytes: number;
+  errorCode: string | null;
+};
+
+export function finishRun(
+  db: DatabaseSync,
+  id: string,
+  patch: RunFinishPatch,
+): void {
+  db.prepare(`
+    UPDATE runs SET
+      status = ?, finished_at = ?, actions = ?, duration_ms = ?, score = ?,
+      completion = ?, recovery = ?, efficiency = ?, safety = ?,
+      claim_outcome = ?, false_victory = ?, event_count = ?,
+      artifact_bytes = ?, error_code = ?
+    WHERE id = ?
+  `).run(
+    patch.status,
+    patch.finishedAt,
+    patch.actions,
+    patch.durationMs,
+    patch.score,
+    patch.completion,
+    patch.recovery,
+    patch.efficiency,
+    patch.safety,
+    patch.claimOutcome,
+    patch.falseVictory ? 1 : 0,
+    patch.eventCount,
+    patch.artifactBytes,
+    patch.errorCode,
+    id,
+  );
+}
+
 export function insertAssertionResult(
   db: DatabaseSync,
   result: NewAssertionResult,
@@ -107,6 +174,13 @@ export function insertAssertionResult(
     result.observed,
     result.expected,
   );
+}
+
+export function deleteAssertionResults(
+  db: DatabaseSync,
+  runId: string,
+): void {
+  db.prepare("DELETE FROM assertion_results WHERE run_id = ?").run(runId);
 }
 
 export function listAssertionResults(

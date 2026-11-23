@@ -39,6 +39,7 @@ export type RunRecorderOptions = {
   runId: string;
   db?: DatabaseSync;
   now?: () => Date;
+  onEvent?: (event: RunEvent) => void;
 };
 
 const RUN_ID_PATTERN = /^[A-Za-z0-9](?:[A-Za-z0-9._-]{0,126}[A-Za-z0-9])?$/;
@@ -52,6 +53,7 @@ export class RunRecorder {
 
   private readonly db: DatabaseSync | null;
   private readonly now: () => Date;
+  private readonly onEvent: ((event: RunEvent) => void) | null;
   private readonly fd: number;
   private readonly chain: RunEvent[];
   private readonly registry: Map<string, ArtifactRecord>;
@@ -66,6 +68,7 @@ export class RunRecorder {
     fd: number,
     db: DatabaseSync | null,
     now: () => Date,
+    onEvent: ((event: RunEvent) => void) | null,
     chain: RunEvent[],
     registry: Map<string, ArtifactRecord>,
   ) {
@@ -75,6 +78,7 @@ export class RunRecorder {
     this.fd = fd;
     this.db = db;
     this.now = now;
+    this.onEvent = onEvent;
     this.chain = chain;
     this.registry = registry;
     this.sequence = chain.length;
@@ -137,6 +141,7 @@ export class RunRecorder {
     if (event.type === "artifact.written") {
       this.remember(event.payload);
     }
+    this.onEvent?.(event);
     return event;
   }
 
@@ -296,6 +301,7 @@ export function openRunRecorder(options: RunRecorderOptions): RunRecorder {
     fd,
     options.db ?? null,
     options.now ?? (() => new Date()),
+    options.onEvent ?? null,
     verification.events,
     registry,
   );

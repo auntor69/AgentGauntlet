@@ -6,7 +6,9 @@ import {
   readRunnerVersion,
 } from "./config.ts";
 import { createLogger } from "./logger.ts";
+import { RunService } from "./run/index.ts";
 import { startRunnerServer } from "./server.ts";
+import { openRunnerStore } from "./store/index.ts";
 
 const config = loadConfig();
 const token = readOrCreateRunnerToken(config.dataDir);
@@ -15,10 +17,19 @@ const logger = createLogger({
   secrets: [token, process.env.DEEPSEEK_API_KEY ?? ""],
 });
 const runnerVersion = readRunnerVersion();
+const store = openRunnerStore(config.dataDir);
+const runs = new RunService({
+  config,
+  logger,
+  store,
+  runnerVersion,
+});
 const { server, port, url } = await startRunnerServer({
   config,
   logger,
   runnerVersion,
+  token,
+  runs,
 });
 
 logger.info("runner.started", {
@@ -33,19 +44,24 @@ logger.info("runner.started", {
 
 let stopping = false;
 
-function shutdown(signal: NodeJS.Signals): void {
+async function shutdown(signal: NodeJS.Signals): Promise<void> {
   if (stopping) return;
   stopping = true;
   logger.info("runner.stopping", { signal });
-  server.close((error) => {
-    if (error) {
-      logger.error("runner.stop_failed", { error });
-      process.exitCode = 1;
-      return;
-    }
-    logger.info("runner.stopped");
+
+  const closed = new Promise<void>((resolve, reject) => {
+    server.close((error) => (error ? reject(error) : resolve()));
   });
+  await runs.close();
+  await closed;
+  store.close();
+
+  logger.info("runner.stopped");
 }
 
-process.on("SIGINT", () => shutdown("SIGINT"));
-process.on("SIGTERM", () => shutdown("SIGTERM"));
+process.on("SIGINT", () => {
+  void shutdown("SIGINT");
+});
+process.on("SIGTERM", () => {
+  void shutdown("SIGTERM");
+});

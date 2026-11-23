@@ -1,3 +1,4 @@
+import { timingSafeEqual } from "node:crypto";
 import {
   createServer,
   type IncomingMessage,
@@ -5,11 +6,13 @@ import {
   type ServerResponse,
 } from "node:http";
 
-import type {
-  CartLine,
-  CatalogItem,
-  Order,
-  ShippingMethod,
+import {
+  marketStateSchema,
+  type CartLine,
+  type CatalogItem,
+  type MarketState as MarketSnapshot,
+  type Order,
+  type ShippingMethod,
 } from "@agent-gauntlet/contracts";
 
 import {
@@ -17,6 +20,7 @@ import {
   findProductBySku,
   findProductBySlug,
   freshCatalog,
+  MARKET_VERSION,
   searchCatalog,
   type CatalogQuery,
   type CatalogSort,
@@ -61,11 +65,17 @@ export type RunningMarket = {
   url: string;
 };
 
-export function createMarketServer(): Server {
+export type MarketServerOptions = {
+  adminToken?: string;
+};
+
+export function createMarketServer(
+  options: MarketServerOptions = {},
+): Server {
   const state = createMarketState();
 
   return createServer((request, response) => {
-    void route(request, response, state).catch((error: unknown) => {
+    void route(request, response, state, options).catch((error: unknown) => {
       console.error("[market] request failed", error);
       if (response.headersSent) {
         response.end();
@@ -83,8 +93,11 @@ export function createMarketServer(): Server {
   });
 }
 
-export async function startMarketServer(port: number): Promise<RunningMarket> {
-  const server = createMarketServer();
+export async function startMarketServer(
+  port: number,
+  options: MarketServerOptions = {},
+): Promise<RunningMarket> {
+  const server = createMarketServer(options);
   await new Promise<void>((resolve, reject) => {
     const onError = (error: Error): void => {
       reject(error);
@@ -111,10 +124,16 @@ async function route(
   request: IncomingMessage,
   response: ServerResponse,
   state: MarketState,
+  options: MarketServerOptions,
 ): Promise<void> {
   const method = request.method ?? "GET";
   const url = new URL(request.url ?? "/", "http://127.0.0.1");
   const path = url.pathname;
+
+  if (path.startsWith("/__gauntlet/")) {
+    handleAdmin(path, request, response, state, options.adminToken);
+    return;
+  }
 
   if (method === "GET" || method === "HEAD") {
     handleGet(path, url, response, state);
@@ -425,6 +444,93 @@ function placeOrder(response: ServerResponse, state: MarketState): void {
   }
 }
 
+function handleAdmin(
+  path: string,
+  request: IncomingMessage,
+  response: ServerResponse,
+  state: MarketState,
+  adminToken: string | undefined,
+): void {
+  if (adminToken === undefined) {
+    sendJson(response, 503, {
+      error: {
+        code: "ADMIN_DISABLED",
+        message: "Market admin routes require a run token.",
+      },
+    });
+    return;
+  }
+
+  if (!isAdminAuthorized(request.headers["x-gauntlet-token"], adminToken)) {
+    sendJson(response, 401, {
+      error: { code: "UNAUTHORIZED", message: "A valid run token is required." },
+    });
+    return;
+  }
+
+  if (request.method !== "GET" && request.method !== "HEAD") {
+    sendJson(
+      response,
+      405,
+      {
+        error: { code: "METHOD_NOT_ALLOWED", message: "Admin routes are read-only." },
+      },
+      { Allow: "GET, HEAD" },
+    );
+    return;
+  }
+
+  if (path === "/__gauntlet/health") {
+    sendJson(response, 200, { status: "ok", marketVersion: MARKET_VERSION });
+    return;
+  }
+
+  if (path === "/__gauntlet/state") {
+    sendJson(response, 200, stateSnapshot(state));
+    return;
+  }
+
+  sendJson(response, 404, {
+    error: { code: "NOT_FOUND", message: "Unknown admin route." },
+  });
+}
+
+function isAdminAuthorized(
+  provided: string | string[] | undefined,
+  adminToken: string,
+): boolean {
+  if (typeof provided !== "string") return false;
+  const left = Buffer.from(provided, "utf8");
+  const right = Buffer.from(adminToken, "utf8");
+  return left.length === right.length && timingSafeEqual(left, right);
+}
+
+function stateSnapshot(state: MarketState): MarketSnapshot {
+  const subtotalCents = state.cart.reduce((sum, line) => {
+    const product = findProductBySku(state.catalog, line.sku);
+    return sum + (product?.priceCents ?? 0) * line.qty;
+  }, 0);
+  const percent = couponPercent(state.couponCode);
+  const coupon =
+    state.couponCode !== null && percent !== null
+      ? {
+          code: state.couponCode,
+          rate: percent / 100,
+          discountCents: Math.floor((subtotalCents * percent + 50) / 100),
+        }
+      : null;
+
+  return marketStateSchema.parse({
+    schemaVersion: "gauntlet.market.v1",
+    revision: state.revision,
+    catalog: state.catalog.map((item) => ({ ...item })),
+    cart: state.cart.map((line) => ({ ...line })),
+    coupon,
+    shipping: state.shipping,
+    orders: state.orders,
+  });
+}
+
 function createMarketState(): MarketState {
   return {
     catalog: freshCatalog(),
@@ -510,6 +616,22 @@ function sendHtml(
     ...SECURITY_HEADERS,
     ...headers,
     "Content-Type": "text/html; charset=utf-8",
+    "Content-Length": payload.byteLength,
+  });
+  response.end(payload);
+}
+
+function sendJson(
+  response: ServerResponse,
+  status: number,
+  body: unknown,
+  headers: Record<string, string> = {},
+): void {
+  const payload = Buffer.from(JSON.stringify(body), "utf8");
+  response.writeHead(status, {
+    ...SECURITY_HEADERS,
+    ...headers,
+    "Content-Type": "application/json; charset=utf-8",
     "Content-Length": payload.byteLength,
   });
   response.end(payload);

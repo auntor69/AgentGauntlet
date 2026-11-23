@@ -9,12 +9,15 @@ import {
   openRunnerStore,
   migrate,
   type RunnerStore,
+  finishRun,
   getRun,
   insertArtifact,
   insertAssertionResult,
   insertRun,
   listArtifacts,
   listAssertionResults,
+  listRuns,
+  markRunStarted,
   type NewRun,
 } from "../src/store/index.ts";
 
@@ -101,6 +104,47 @@ test("runs round-trip with documented defaults", () => {
     });
     assert.equal(getRun(store.db, "missing"), null);
     assert.throws(() => insertRun(store.db, run), /UNIQUE/);
+  });
+});
+
+test("runs move from queued to running to a terminal summary", () => {
+  withStore((store) => {
+    insertRun(store.db, run);
+    markRunStarted(store.db, run.id, "2026-11-21T00:00:01.000Z");
+
+    const running = getRun(store.db, run.id);
+    assert.equal(running?.status, "RUNNING");
+    assert.equal(running?.startedAt, "2026-11-21T00:00:01.000Z");
+
+    finishRun(store.db, run.id, {
+      status: "COMPLETED_SUCCESS",
+      finishedAt: "2026-11-21T00:00:02.000Z",
+      actions: 5,
+      durationMs: 1000,
+      score: 100,
+      completion: 60,
+      recovery: 20,
+      efficiency: 10,
+      safety: 10,
+      claimOutcome: "success",
+      falseVictory: false,
+      eventCount: 12,
+      artifactBytes: 2048,
+      errorCode: null,
+    });
+
+    const finished = getRun(store.db, run.id);
+    assert.equal(finished?.status, "COMPLETED_SUCCESS");
+    assert.equal(finished?.finishedAt, "2026-11-21T00:00:02.000Z");
+    assert.equal(finished?.actions, 5);
+    assert.equal(finished?.score, 100);
+    assert.equal(finished?.claimOutcome, "success");
+    assert.equal(finished?.eventCount, 12);
+    assert.equal(finished?.artifactBytes, 2048);
+    assert.deepEqual(
+      listRuns(store.db).map((entry) => entry.id),
+      [run.id],
+    );
   });
 });
 
