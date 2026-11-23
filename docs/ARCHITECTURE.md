@@ -305,6 +305,8 @@ The product must never say a model run is "reproducible". It is **replayable**; 
 
 The runner binds to `127.0.0.1` only and rejects any request whose `Host` is not `127.0.0.1:<port>` or `localhost:<port>`. Mutating routes require the token and `Content-Type: application/json`; no CORS headers are emitted. The studio proxies with a server-side token and enforces same-origin on its own routes.
 
+`GET /v1/runs/:id/stream` replays events after the cursor and closes on the terminal event. Resuming a finished run at or past its terminal event returns an empty stream that closes immediately rather than waiting for an event that cannot arrive.
+
 ## 11. Failure handling
 
 | Failure | Detection | Behaviour | Status | Recovery | UI |
@@ -325,7 +327,7 @@ The runner binds to `127.0.0.1` only and rejects any request whose `Host` is not
 | Second run requested | One active run | Enqueue, max depth 5 | `QUEUED` | Runs later | Queue position |
 | Budget exceeded | Counter check | Stop after current tool | `BUDGET_EXCEEDED` | Run again | Budget reason |
 | Incomplete bundle | Seal-time hash/count mismatch | Mark run unscored | `INFRA_ERROR` | Verify/repair | Warning |
-| Orphaned run on startup | `RUNNING` row without live process | Seal as failed | `INFRA_ERROR` | None | History note |
+| Orphaned run on startup | `RUNNING` row without live process | Seal as failed with `RUN_ORPHANED` | `INFRA_ERROR` | None | History note |
 
 ## 12. Concurrency, cleanup and limits
 

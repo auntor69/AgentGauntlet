@@ -19,7 +19,7 @@ Last updated: 2026-11-23.
 | T2.4 | Complete — JSONL recorder, frames and artifact registry |
 | T2.5 | Complete — `shopper.v1` and `BASELINE-01`; live browser runs use 5 tool actions and finish at $41.00 |
 | T2.6 | Complete — pure evaluator, three Mission 01 checks, score/status table, recovery classifier and claim comparison |
-| T2.7 | Complete — run API and SSE; one active run with a five-deep FIFO queue, cancel, event replay and live baseline runs through HTTP |
+| T2.7 | Complete — run API and SSE; one active run with a five-deep FIFO queue, cancel, finished-stream resume, restart recovery for orphaned runs, event replay and live baseline runs through HTTP |
 | T2.8–T2.10 | Not started |
 
 ## 2. Milestones
