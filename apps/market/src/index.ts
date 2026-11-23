@@ -11,9 +11,16 @@ if (!/^\d+$/.test(rawPort) || Number(rawPort) < 1 || Number(rawPort) > 65535) {
 }
 const port = Number(rawPort);
 
+const adminToken = process.env.GAUNTLET_MARKET_TOKEN?.trim();
+
 let running: RunningMarket;
 try {
-  running = await startMarketServer(port);
+  running = await startMarketServer(
+    port,
+    adminToken === undefined || adminToken.length === 0
+      ? {}
+      : { adminToken },
+  );
 } catch (error) {
   console.error(
     `[market] failed to start: ${error instanceof Error ? error.message : String(error)}`,

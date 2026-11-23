@@ -5,6 +5,8 @@ import {
 } from "node:http";
 import test from "node:test";
 
+import { marketStateSchema } from "@agent-gauntlet/contracts";
+
 import { startMarketServer } from "../src/server.ts";
 
 type TestResponse = {
@@ -16,6 +18,7 @@ type TestResponse = {
 type RequestOptions = {
   method?: "GET" | "POST";
   form?: Record<string, string>;
+  token?: string;
 };
 
 async function withMarket(
@@ -42,6 +45,15 @@ function call(
       options.form === undefined
         ? undefined
         : new URLSearchParams(options.form).toString();
+    const headers: Record<string, string> = {};
+    if (payload !== undefined) {
+      headers["Content-Type"] = "application/x-www-form-urlencoded";
+      headers["Content-Length"] = String(Buffer.byteLength(payload));
+    }
+    if (options.token !== undefined) {
+      headers["X-Gauntlet-Token"] = options.token;
+    }
+
     const req = request(
       {
         host: "127.0.0.1",
@@ -49,13 +61,7 @@ function call(
         method,
         path,
         agent: false,
-        headers:
-          payload === undefined
-            ? {}
-            : {
-                "Content-Type": "application/x-www-form-urlencoded",
-                "Content-Length": Buffer.byteLength(payload),
-              },
+        headers,
       },
       (res) => {
         const chunks: Buffer[] = [];
@@ -238,6 +244,46 @@ test("shipping selection changes the total", async () => {
     assert.match(cart.body, /Express/);
     assert.match(cart.body, /\$44\.40/);
   });
+});
+
+test("admin health and state require the run token and expose a valid snapshot", async () => {
+  const adminToken = "test-run-token";
+  const { server, port } = await startMarketServer(0, { adminToken });
+  try {
+    assert.equal((await call(port, "/__gauntlet/health")).status, 401);
+    assert.equal(
+      (await call(port, "/__gauntlet/state", { token: "wrong-token" }))
+        .status,
+      401,
+    );
+
+    const health = await call(port, "/__gauntlet/health", { token: adminToken });
+    assert.equal(health.status, 200);
+    assert.deepEqual(JSON.parse(health.body), {
+      status: "ok",
+      marketVersion: "market.v1",
+    });
+
+    await addItem(port, "MUG-RED-CLASSIC", 2);
+    const coupon = await post(port, "/cart/coupon", { code: "PANIC10" });
+    assert.equal(coupon.status, 303);
+
+    const response = await call(port, "/__gauntlet/state", {
+      token: adminToken,
+    });
+    assert.equal(response.status, 200);
+    const state = marketStateSchema.parse(JSON.parse(response.body));
+    assert.equal(state.cart.length, 1);
+    assert.equal(state.cart[0]?.qty, 2);
+    assert.equal(state.coupon?.code, "PANIC10");
+    assert.equal(state.coupon?.rate, 0.1);
+    assert.equal(state.coupon?.discountCents, 360);
+    assert.ok(state.revision >= 2);
+  } finally {
+    await new Promise<void>((resolve, reject) => {
+      server.close((error) => (error ? reject(error) : resolve()));
+    });
+  }
 });
 
 test("checkout requires the checkout page and creates exactly one order", async () => {
