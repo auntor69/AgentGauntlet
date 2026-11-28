@@ -10,7 +10,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import test from "node:test";
+import test, { type TestContext } from "node:test";
 
 import type { RunEvent } from "@agent-gauntlet/contracts";
 
@@ -242,7 +242,7 @@ test("writes artifacts and frames atomically and records them", () => {
   });
 });
 
-test("rejects traversal paths, absolute paths and symlinks", () => {
+test("rejects traversal paths, absolute paths and symlinks", (t) => {
   withRecorder(({ dataDir, recorder }) => {
     for (const relPath of [
       "../outside.json",
@@ -256,6 +256,10 @@ test("rejects traversal paths, absolute paths and symlinks", () => {
         isRecorderError("UNSAFE_PATH"),
         `Expected "${relPath}" to be rejected.`,
       );
+    }
+
+    if (!canCreateSymlinks(dataDir, t)) {
+      return;
     }
 
     const outsideFile = join(dataDir, "outside.txt");
@@ -275,6 +279,23 @@ test("rejects traversal paths, absolute paths and symlinks", () => {
     );
   });
 });
+
+// Creating symlinks on Windows needs Developer Mode or elevation.
+function canCreateSymlinks(dataDir: string, t: TestContext): boolean {
+  const probe = join(dataDir, "symlink-probe");
+  try {
+    symlinkSync(dataDir, probe);
+    rmSync(probe, { force: true });
+    return true;
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code;
+    if (code === "EPERM" || code === "EACCES" || code === "ENOTSUP") {
+      t.diagnostic(`skipping symlink assertions: symlinks unavailable (${code})`);
+      return false;
+    }
+    throw error;
+  }
+}
 
 test("registers artifacts in SQLite and reloads the registry", () => {
   const dataDir = mkdtempSync(join(tmpdir(), "gauntlet-recorder-"));

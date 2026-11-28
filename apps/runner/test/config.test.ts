@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { chmodSync, mkdtempSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import test from "node:test";
+import test, { type TestContext } from "node:test";
 
 import {
   ConfigError,
@@ -68,10 +68,19 @@ test("runner token is created 0600, reused, and repaired", (t) => {
   const token = readOrCreateRunnerToken(dataDir);
 
   assert.match(token, /^[0-9a-f]{64}$/);
-  assert.equal(statSync(tokenPath).mode & 0o777, 0o600);
+  assertOwnerOnly(t, tokenPath);
   assert.equal(readOrCreateRunnerToken(dataDir), token);
 
   chmodSync(tokenPath, 0o644);
   assert.equal(readOrCreateRunnerToken(dataDir), token);
-  assert.equal(statSync(tokenPath).mode & 0o777, 0o600);
+  assertOwnerOnly(t, tokenPath);
 });
+
+// Windows has no POSIX mode bits, so 0600 can only be verified on POSIX hosts.
+function assertOwnerOnly(t: TestContext, tokenPath: string) {
+  if (process.platform === "win32") {
+    t.diagnostic("skipping 0600 mode assertion: Windows ignores POSIX modes");
+    return;
+  }
+  assert.equal(statSync(tokenPath).mode & 0o777, 0o600);
+}

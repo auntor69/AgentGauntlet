@@ -5,22 +5,32 @@ import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const runnerPort = process.env.GAUNTLET_RUNNER_PORT ?? "4319";
-const studioPort = process.env.PORT ?? "3000";
+const studioPort = process.env.GAUNTLET_STUDIO_PORT ?? "3000";
 const studioOrigin =
-  process.env.GAUNTLET_STUDIO_ORIGIN ?? `http://localhost:${studioPort}`;
+  process.env.GAUNTLET_STUDIO_ORIGIN ?? `http://127.0.0.1:${studioPort}`;
+const dataDir = resolve(root, process.env.GAUNTLET_DATA_DIR ?? ".gauntlet");
 
 const services = [
   {
     name: "runner",
     entry: "apps/runner/src/index.ts",
     url: `http://127.0.0.1:${runnerPort}/v1/health`,
-    env: { GAUNTLET_STUDIO_ORIGIN: studioOrigin },
+    env: {
+      GAUNTLET_STUDIO_ORIGIN: studioOrigin,
+      GAUNTLET_DATA_DIR: dataDir,
+    },
   },
   {
     name: "studio",
-    entry: "apps/studio/src/index.ts",
-    url: `http://localhost:${studioPort}/`,
-    env: { PORT: studioPort },
+    entry: "node_modules/next/dist/bin/next",
+    args: ["dev", "-H", "127.0.0.1", "-p", studioPort],
+    cwd: resolve(root, "apps/studio"),
+    url: `http://127.0.0.1:${studioPort}/`,
+    env: {
+      GAUNTLET_DATA_DIR: dataDir,
+      GAUNTLET_RUNNER_PORT: runnerPort,
+      NEXT_TELEMETRY_DISABLED: "1",
+    },
   },
 ];
 
@@ -31,11 +41,15 @@ let shutdownCode = 0;
 let forceTimer;
 
 for (const service of services) {
-  const child = spawn(process.execPath, [resolve(root, service.entry)], {
-    cwd: root,
-    env: { ...process.env, ...service.env },
-    stdio: "inherit",
-  });
+  const child = spawn(
+    process.execPath,
+    [resolve(root, service.entry), ...(service.args ?? [])],
+    {
+      cwd: service.cwd ?? root,
+      env: { ...process.env, ...service.env },
+      stdio: "inherit",
+    },
+  );
   children.set(service.name, child);
 
   let settled = false;
@@ -104,4 +118,6 @@ for (const signal of ["SIGINT", "SIGTERM"]) {
 }
 
 console.log(`[dev] runner  ${services[0].url}`);
-console.log(`[dev] studio  ${services[1].url}`);
+const studioUrl =
+  studioPort === "0" ? "http://127.0.0.1:<free port>" : services[1].url;
+console.log(`[dev] studio  ${studioUrl}`);
