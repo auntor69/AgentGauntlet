@@ -110,7 +110,7 @@ npm test
 npm run dev
 ```
 
-Install Chromium once after `npm install`; the browser tests and the `BASELINE-01` live run need it. `npm run dev` starts the runner on `127.0.0.1:4319` and the studio on `127.0.0.1:3000`; open the studio URL it prints, and Ctrl-C stops both. The runner can also be started alone with `npm run start --workspace @agent-gauntlet/runner`; it writes a `0600` token to `.gauntlet/runner.token` and serves the loopback API, including `POST /v1/runs` (token-gated), `GET /v1/runs/:id/events` and `GET /v1/runs/:id/stream` for SSE. The market core runs alone with `npm run start --workspace @agent-gauntlet/market` on port `4320`. Replay and bundle verification arrive in later M2 tasks.
+Install Chromium once after `npm install`; the browser tests and the `BASELINE-01` live run need it. `npm run dev` starts the runner on `127.0.0.1:4319` and the studio on `127.0.0.1:3000`; open the studio URL it prints, and Ctrl-C stops both. Change either port with `GAUNTLET_STUDIO_PORT` or `GAUNTLET_RUNNER_PORT`; `.env.example` lists every variable the runner and the studio read. The runner can also be started alone with `npm run start --workspace @agent-gauntlet/runner`; it writes a `0600` token to `.gauntlet/runner.token` and serves the loopback API, including `POST /v1/runs` (token-gated), `GET /v1/runs/:id/events` and `GET /v1/runs/:id/stream` for SSE. The market core runs alone with `npm run start --workspace @agent-gauntlet/market` on port `4320`. Replay and bundle verification arrive in later M2 tasks.
 
 ## Documentation
 
