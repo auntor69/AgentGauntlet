@@ -66,6 +66,14 @@ async function runBaseline(
   let errorCode: string | null = null;
 
   try {
+    // Offline verification re-scores from this file, so the resolved
+    // manifest is recorded with the run.
+    recorder.writeArtifact(
+      "manifest",
+      "manifest.json",
+      `${JSON.stringify(mission, null, 2)}\n`,
+    );
+
     adapter = createBaselineAdapter(getReferencePlan(mission.referencePlan));
 
     const arenaStartedMs = Date.now();

@@ -15,6 +15,7 @@ import {
   type RunSummary,
 } from "@agent-gauntlet/contracts";
 
+import { verifyBundle } from "../src/bundle/index.ts";
 import type { RunnerConfig } from "../src/config.ts";
 import { createLogger } from "../src/logger.ts";
 import { readEventChain } from "../src/recorder/index.ts";
@@ -654,6 +655,10 @@ test("a baseline run completes through the API and records evidence", async () =
       created.id,
     );
     assert.equal(chain.eventCount, finished.eventCount);
+
+    const bundle = verifyBundle(join(dataDir, "runs", created.id));
+    assert.equal(bundle.state, "verified", JSON.stringify(bundle.problems));
+    assert.equal(bundle.bundleHash, finished.bundleHash);
 
     const frame = await fetch(
       `http://127.0.0.1:${port}/v1/runs/${created.id}/frames/1`,

@@ -11,6 +11,7 @@ import type {
 } from "@agent-gauntlet/contracts";
 import { getMission } from "@agent-gauntlet/missions";
 
+import { sealBundle } from "../bundle/index.ts";
 import { EVALUATOR_VERSION } from "../evaluator/index.ts";
 import type { Logger } from "../logger.ts";
 import {
@@ -382,12 +383,25 @@ export class RunService {
 
   private finish(entry: RunEntry, result: RunExecutionResult): void {
     const cancelled = entry.abort?.signal.aborted === true;
-    const status: TerminalRunStatus = cancelled ? "CANCELLED" : result.status;
+    let status: TerminalRunStatus = cancelled ? "CANCELLED" : result.status;
     const evaluation = result.evaluation;
-    const score =
-      status === "CANCELLED" || status === "INFRA_ERROR"
-        ? null
-        : result.score;
+    let score =
+      status === "CANCELLED" || status === "INFRA_ERROR" ? null : result.score;
+    let errorCode = result.errorCode;
+
+    // A scored run is never persisted without a sealed bundle. Sealing
+    // once before the terminal event downgrades a filesystem failure while
+    // the log is still writable; the bundle is rewritten afterwards so the
+    // terminal event is part of the sealed chain.
+    if (
+      status !== "CANCELLED" &&
+      status !== "INFRA_ERROR" &&
+      this.sealRunBundle(entry) === null
+    ) {
+      status = "INFRA_ERROR";
+      score = null;
+      errorCode = "BUNDLE_SEAL_FAILED";
+    }
 
     if (status === "CANCELLED") {
       this.appendTerminal(entry, "run.cancelled", {
@@ -396,8 +410,11 @@ export class RunService {
       });
     } else if (status === "INFRA_ERROR") {
       this.appendTerminal(entry, "run.error", {
-        code: result.errorCode ?? "RUN_FAILED",
-        message: "Run execution failed.",
+        code: errorCode ?? "RUN_FAILED",
+        message:
+          errorCode === "BUNDLE_SEAL_FAILED"
+            ? "The run bundle could not be sealed."
+            : "Run execution failed.",
         phase: "run",
       });
     } else {
@@ -407,6 +424,20 @@ export class RunService {
         durationMs: result.durationMs,
         actions: result.actions,
       });
+    }
+
+    const bundleHash = this.sealRunBundle(entry);
+    if (
+      bundleHash === null &&
+      status !== "CANCELLED" &&
+      status !== "INFRA_ERROR"
+    ) {
+      // The seal held before the terminal event, so this is a late
+      // filesystem failure: record an infrastructure error rather than a
+      // graded result.
+      status = "INFRA_ERROR";
+      score = null;
+      errorCode = "BUNDLE_SEAL_FAILED";
     }
 
     if (
@@ -450,6 +481,7 @@ export class RunService {
         claimOutcome:
           result.claim?.outcome ?? evaluation?.claim.outcome ?? null,
         falseVictory: evaluation?.claim.falseVictory ?? false,
+        bundleHash,
         eventCount: entry.recorder.eventCount,
         artifactBytes: entry.recorder.artifacts.reduce(
           (sum, artifact) => sum + artifact.bytes,
@@ -457,8 +489,8 @@ export class RunService {
         ),
         errorCode:
           status === "INFRA_ERROR"
-            ? (result.errorCode ?? "RUN_FAILED")
-            : result.errorCode,
+            ? (errorCode ?? "RUN_FAILED")
+            : errorCode,
       });
     } catch (error) {
       this.logger.error("run.persist_failed", {
@@ -474,6 +506,25 @@ export class RunService {
     }
 
     entry.recorder.close();
+  }
+
+  private sealRunBundle(entry: RunEntry): string | null {
+    try {
+      return sealBundle({
+        runDir: entry.recorder.runDir,
+        runId: entry.id,
+        missionHash: entry.missionHash,
+        evaluatorVersion: EVALUATOR_VERSION,
+        eventCount: entry.recorder.eventCount,
+        chainHead: entry.recorder.chainHead,
+      }).bundleHash;
+    } catch (error) {
+      this.logger.error("run.bundle_seal_failed", {
+        runId: entry.id,
+        error,
+      });
+      return null;
+    }
   }
 
   private appendTerminal(
@@ -505,6 +556,7 @@ export class RunService {
         safety: null,
         claimOutcome: null,
         falseVictory: false,
+        bundleHash: null,
         eventCount: 0,
         artifactBytes: 0,
         errorCode: "RUN_DIR_FAILED",

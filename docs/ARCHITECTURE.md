@@ -143,7 +143,7 @@ Data root defaults to `./.gauntlet/` (gitignored), overridable with `GAUNTLET_DA
     trace.zip             # optional Playwright trace
 ```
 
-`bundle.json` is `gauntlet.bundle.v1`: the chain head, event count, artifact hashes and sizes, mission hash and evaluator version.
+`bundle.json` is `gauntlet.bundle.v1`: the chain head, event count, artifact hashes and sizes, mission hash and evaluator version. It hashes every other regular file in the run directory, including `events.jsonl` and the recorded `manifest.json`, and does not hash itself; `runs.bundle_hash` stores the sha256 of its canonical JSON.
 
 ### 6.2 SQLite schema (v1)
 

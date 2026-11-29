@@ -138,6 +138,7 @@ export type RunFinishPatch = {
   safety: number | null;
   claimOutcome: Claim["outcome"] | null;
   falseVictory: boolean;
+  bundleHash: string | null;
   eventCount: number;
   artifactBytes: number;
   errorCode: string | null;
@@ -152,7 +153,7 @@ export function finishRun(
     UPDATE runs SET
       status = ?, finished_at = ?, actions = ?, duration_ms = ?, score = ?,
       completion = ?, recovery = ?, efficiency = ?, safety = ?,
-      claim_outcome = ?, false_victory = ?, event_count = ?,
+      claim_outcome = ?, false_victory = ?, bundle_hash = ?, event_count = ?,
       artifact_bytes = ?, error_code = ?
     WHERE id = ?
   `).run(
@@ -167,6 +168,7 @@ export function finishRun(
     patch.safety,
     patch.claimOutcome,
     patch.falseVictory ? 1 : 0,
+    patch.bundleHash,
     patch.eventCount,
     patch.artifactBytes,
     patch.errorCode,
