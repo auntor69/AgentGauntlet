@@ -6,7 +6,13 @@ import { defineConfig } from "@playwright/test";
 
 const studioPort = 3100;
 const runnerPort = 4419;
-const dataDir = mkdtempSync(join(tmpdir(), "gauntlet-studio-e2e-"));
+// Playwright evaluates this file in each worker too, so only the first process
+// creates the directory and the others reuse it. The verify step runs the CLI
+// as a separate process and needs the same directory the runner writes to.
+const dataDir =
+  process.env.GAUNTLET_E2E_DATA_DIR ??
+  mkdtempSync(join(tmpdir(), "gauntlet-studio-e2e-"));
+process.env.GAUNTLET_E2E_DATA_DIR = dataDir;
 const studioOrigin = `http://127.0.0.1:${String(studioPort)}`;
 
 export default defineConfig({
