@@ -92,9 +92,17 @@ export default async function RunPage({ params }: PageProps) {
             {data.run.seed} · {data.run.agentId}
           </p>
         </div>
-        <p className="font-mono text-[11px] text-zinc-600">
-          {data.run.id}
-        </p>
+        <div className="flex flex-col items-end gap-2">
+          <p className="font-mono text-[11px] text-zinc-600">
+            {data.run.id}
+          </p>
+          <Link
+            href={`/runs/${encodeURIComponent(data.run.id)}/replay`}
+            className="rounded-lg border border-white/15 px-3 py-1.5 text-sm text-zinc-200 hover:border-white/30 hover:text-white"
+          >
+            Open replay
+          </Link>
+        </div>
       </header>
 
       <RunView initialRun={data.run} initialEvents={data.events.events} />
