@@ -16,7 +16,10 @@ import type {
   CancelRunResult,
   RunService,
 } from "../run/service.ts";
-import { QueueFullError } from "../run/service.ts";
+import {
+  ProviderNotConfiguredError,
+  QueueFullError,
+} from "../run/service.ts";
 import {
   HttpError,
   isJsonContentType,
@@ -229,6 +232,10 @@ async function handleRunsRoot(
   } catch (error) {
     if (error instanceof MissionNotFoundError) {
       sendError(response, 400, "UNKNOWN_MISSION", error.message);
+      return;
+    }
+    if (error instanceof ProviderNotConfiguredError) {
+      sendError(response, 503, error.code, error.message);
       return;
     }
     if (error instanceof QueueFullError) {

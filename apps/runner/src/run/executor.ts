@@ -7,13 +7,14 @@ import {
 } from "@agent-gauntlet/contracts";
 import { getReferencePlan } from "@agent-gauntlet/missions";
 
-import {
-  createBaselineAdapter,
-  type ActionSummary,
-  type BaselineAdapter,
-  type MissionBrief,
-  type TokenUsage,
-} from "../agents/baseline.ts";
+import { createBaselineAdapter } from "../agents/baseline.ts";
+import { createDeepSeekAdapter, DeepSeekAdapter, DeepSeekError } from "../agents/deepseek/index.ts";
+import type {
+  ActionSummary,
+  AgentAdapter,
+  MissionBrief,
+  TokenUsage,
+} from "../agents/types.ts";
 import {
   openBrowserSession,
   type BrowserSession,
@@ -40,26 +41,39 @@ const BASELINE_ALLOWED_TOOLS: readonly ToolName[] = [
   "wait",
   "submit_claim",
 ];
+const DEEPSEEK_ALLOWED_TOOLS: readonly ToolName[] = [
+  ...BASELINE_ALLOWED_TOOLS,
+  "screenshot",
+];
 const RECENT_ACTION_LIMIT = 6;
 const MAX_INVALID_DECISIONS = 3;
 const FRAME_QUALITY = 60;
 
+export type ProviderOptions = {
+  apiKey?: string;
+  model?: string;
+  baseUrl?: string;
+};
+
 export function createBaselineExecutor(options: {
   logger: Logger;
+  provider?: ProviderOptions;
 }): RunExecutor {
-  return async (input) => runBaseline(input, options.logger);
+  const provider = options.provider ?? {};
+  return async (input) => runAgent(input, options.logger, provider);
 }
 
-async function runBaseline(
+async function runAgent(
   input: RunExecutionInput,
   logger: Logger,
+  provider: ProviderOptions,
 ): Promise<RunExecutionResult> {
   const { mission, recorder, run, signal } = input;
   const startedMs = Date.now();
   const recent: ActionSummary[] = [];
   let session: BrowserSession | null = null;
   let market: MarketHandle | null = null;
-  let adapter: BaselineAdapter | null = null;
+  let adapter: AgentAdapter | null = null;
   let actions = 0;
   let claim: Claim | null = null;
   let override: TerminalRunStatus | null = null;
@@ -74,7 +88,8 @@ async function runBaseline(
       `${JSON.stringify(mission, null, 2)}\n`,
     );
 
-    adapter = createBaselineAdapter(getReferencePlan(mission.referencePlan));
+    const allowedTools = allowedToolsFor(run.agentId);
+    adapter = createAdapter(run.agentId, mission.referencePlan, provider);
 
     const arenaStartedMs = Date.now();
     market = await startRunMarket();
@@ -101,14 +116,14 @@ async function runBaseline(
       title: mission.title,
       objective: mission.objective,
       constraints: mission.constraints.map((constraint) => constraint.text),
-      allowedTools: BASELINE_ALLOWED_TOOLS,
+      allowedTools,
       budgets: mission.budgets,
       startUrl: `${market.origin}/`,
     };
     await adapter.init(
       {
         runId: run.id,
-        model: null,
+        model: adapter instanceof DeepSeekAdapter ? adapter.model : null,
         temperature: 0.2,
         maxOutputTokens: 2048,
         onUsage: (usage) => {
@@ -151,7 +166,7 @@ async function runBaseline(
       );
       recorder.append("agent.decision", {
         kind: decision.kind,
-        model: null,
+        model: adapter instanceof DeepSeekAdapter ? adapter.model : null,
         latencyMs,
         usage: pendingUsage,
       });
@@ -190,7 +205,7 @@ async function runBaseline(
         continue;
       }
 
-      if (!BASELINE_ALLOWED_TOOLS.includes(decision.call.tool)) {
+      if (!allowedTools.includes(decision.call.tool)) {
         invalidDecisions += 1;
         if (invalidDecisions >= MAX_INVALID_DECISIONS) {
           override = "INVALID_AGENT_BEHAVIOR";
@@ -277,6 +292,13 @@ async function runBaseline(
     if (signal.aborted || isAbortError(error)) {
       return cancelledResult(actions, startedMs, claim);
     }
+    if (error instanceof DeepSeekError) {
+      logger.warn("run.provider_failed", {
+        runId: run.id,
+        code: error.code,
+      });
+      return providerErrorResult(actions, startedMs, claim, error.code);
+    }
     throw error;
   } finally {
     await adapter
@@ -316,6 +338,47 @@ async function recordFrame(
   } catch (error) {
     logger.warn("run.frame_failed", { runId, action, error });
   }
+}
+
+function allowedToolsFor(agentId: string): readonly ToolName[] {
+  if (agentId === "baseline") return BASELINE_ALLOWED_TOOLS;
+  if (agentId === "deepseek") return DEEPSEEK_ALLOWED_TOOLS;
+  throw new Error(`Unknown agent ${agentId}.`);
+}
+
+function createAdapter(
+  agentId: string,
+  referencePlan: string,
+  provider: ProviderOptions,
+): AgentAdapter {
+  if (agentId === "baseline") {
+    return createBaselineAdapter(getReferencePlan(referencePlan));
+  }
+  if (agentId === "deepseek") {
+    return createDeepSeekAdapter({
+      ...(provider.apiKey === undefined ? {} : { apiKey: provider.apiKey }),
+      ...(provider.model === undefined ? {} : { model: provider.model }),
+      ...(provider.baseUrl === undefined ? {} : { baseUrl: provider.baseUrl }),
+    });
+  }
+  throw new Error(`Unknown agent ${agentId}.`);
+}
+
+function providerErrorResult(
+  actions: number,
+  startedMs: number,
+  claim: Claim | null,
+  errorCode: string,
+): RunExecutionResult {
+  return {
+    status: "PROVIDER_ERROR",
+    score: null,
+    evaluation: null,
+    actions,
+    durationMs: Date.now() - startedMs,
+    claim,
+    errorCode,
+  };
 }
 
 function terminalStatus(status: RunStatus): TerminalRunStatus {

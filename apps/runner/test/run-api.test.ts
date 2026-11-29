@@ -610,6 +610,24 @@ test("run mutations require the token, JSON and a valid request", async () => {
   });
 });
 
+test("deepseek runs refuse to start without a provider key", async () => {
+  await withApi(async ({ port }) => {
+    const response = await request(port, "/v1/runs", {
+      method: "POST",
+      token: TOKEN,
+      body: { ...RUN_REQUEST, agentId: "deepseek" },
+    });
+
+    assert.equal(response.status, 503);
+    assert.deepEqual(response.body, {
+      error: {
+        code: "PROVIDER_NOT_CONFIGURED",
+        message: "DEEPSEEK_API_KEY is not configured on the runner.",
+      },
+    });
+  });
+});
+
 test("a baseline run completes through the API and records evidence", async () => {
   await withApi(async ({ port, dataDir }) => {
     const created = await createRun(port);

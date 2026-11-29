@@ -12,9 +12,11 @@ import { openRunnerStore } from "./store/index.ts";
 
 const config = loadConfig();
 const token = readOrCreateRunnerToken(config.dataDir);
+const deepseekApiKey = process.env.DEEPSEEK_API_KEY?.trim() ?? "";
+const deepseekModel = process.env.DEEPSEEK_MODEL?.trim() ?? "";
 const logger = createLogger({
   level: config.logLevel,
-  secrets: [token, process.env.DEEPSEEK_API_KEY ?? ""],
+  secrets: [token, deepseekApiKey],
 });
 const runnerVersion = readRunnerVersion();
 const store = openRunnerStore(config.dataDir);
@@ -23,6 +25,10 @@ const runs = new RunService({
   logger,
   store,
   runnerVersion,
+  provider: {
+    ...(deepseekApiKey.length === 0 ? {} : { apiKey: deepseekApiKey }),
+    ...(deepseekModel.length === 0 ? {} : { model: deepseekModel }),
+  },
 });
 const { server, port, url } = await startRunnerServer({
   config,

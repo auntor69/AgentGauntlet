@@ -31,7 +31,10 @@ import {
   type RunnerStore,
   type RunRow,
 } from "../store/index.ts";
-import { createBaselineExecutor } from "./executor.ts";
+import {
+  createBaselineExecutor,
+  type ProviderOptions,
+} from "./executor.ts";
 import { RunEventHub, type RunEventListener } from "./event-hub.ts";
 import {
   hashMission,
@@ -53,6 +56,7 @@ export type RunServiceOptions = {
   store: RunnerStore;
   runnerVersion: string;
   executor?: RunExecutor;
+  provider?: ProviderOptions;
   now?: () => Date;
   idFactory?: () => string;
   queueDepth?: number;
@@ -74,6 +78,15 @@ export type CancelRunResult =
   | { kind: "not_cancellable"; run: RunSummary }
   | { kind: "missing" };
 
+export class ProviderNotConfiguredError extends Error {
+  readonly code = "PROVIDER_NOT_CONFIGURED";
+
+  constructor() {
+    super("DEEPSEEK_API_KEY is not configured on the runner.");
+    this.name = "ProviderNotConfiguredError";
+  }
+}
+
 export class QueueFullError extends Error {
   readonly code = "QUEUE_FULL";
 
@@ -89,6 +102,7 @@ export class RunService {
   private readonly store: RunnerStore;
   private readonly runnerVersion: string;
   private readonly executor: RunExecutor;
+  private readonly provider: ProviderOptions;
   private readonly now: () => Date;
   private readonly idFactory: () => string;
   private readonly queueDepth: number;
@@ -104,9 +118,13 @@ export class RunService {
     this.logger = options.logger;
     this.store = options.store;
     this.runnerVersion = options.runnerVersion;
+    this.provider = options.provider ?? {};
     this.executor =
       options.executor ??
-      createBaselineExecutor({ logger: options.logger });
+      createBaselineExecutor({
+        logger: options.logger,
+        provider: this.provider,
+      });
     this.now = options.now ?? (() => new Date());
     this.idFactory = options.idFactory ?? (() => `run-${randomUUID()}`);
     this.queueDepth = options.queueDepth ?? DEFAULT_QUEUE_DEPTH;
@@ -122,6 +140,12 @@ export class RunService {
 
   create(request: CreateRunRequest): RunSummary {
     const mission = getMission(request.missionId);
+    if (
+      request.agentId === "deepseek" &&
+      (this.provider.apiKey ?? "").trim().length === 0
+    ) {
+      throw new ProviderNotConfiguredError();
+    }
     if (this.queue.length >= this.queueDepth) {
       throw new QueueFullError(this.queueDepth);
     }
@@ -142,7 +166,7 @@ export class RunService {
       marketVersion: mission.initialState.catalog,
       arena: mission.arena,
       agentId: request.agentId,
-      provider: "scripted",
+      provider: request.agentId === "deepseek" ? "deepseek" : "scripted",
       seed,
       status: "QUEUED",
     });
