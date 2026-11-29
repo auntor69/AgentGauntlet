@@ -22,7 +22,7 @@ Last updated: 2026-11-29.
 | T2.7 | Complete — run API and SSE; one active run with a five-deep FIFO queue, cancel, finished-stream resume, restart recovery for orphaned runs, event replay and live baseline runs through HTTP |
 | T2.8 | Complete — minimal studio; start a run, watch events and live frames, and read the verified result through a same-origin runner proxy |
 | T2.9 | Complete — replay v0; a recorded run's timeline, the frame at each action and the paired tool call/result, read-only through the runner API |
-| T2.10 | Not started |
+| T2.10 | Complete — every run seals its `bundle.json` with a chain head, event count and a sha256 for every other file in the run directory; the `verify` CLI recomputes the chain, re-checks those hashes and re-scores offline, reporting `verified`, `mismatch` or `corrupt` |
 
 ## 2. Milestones
 

@@ -16,7 +16,8 @@
     "dev": "node scripts/dev.mjs",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "lint": "eslint .",
-    "test": "npm run test --workspaces --if-present"
+    "test": "npm run test --workspaces --if-present",
+    "verify": "node apps/runner/src/bundle/cli.ts verify"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

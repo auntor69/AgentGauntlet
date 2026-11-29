@@ -130,6 +130,7 @@ test("runs move from queued to running to a terminal summary", () => {
       safety: 10,
       claimOutcome: "success",
       falseVictory: false,
+      bundleHash: "sha256:bundle",
       eventCount: 12,
       artifactBytes: 2048,
       errorCode: null,
