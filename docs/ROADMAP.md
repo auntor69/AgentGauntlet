@@ -25,6 +25,7 @@ Last updated: 2026-12-04.
 | T2.10 | Complete — every run seals its `bundle.json` with a chain head, event count and a sha256 for every other file in the run directory; the `verify` CLI recomputes the chain, re-checks those hashes and re-scores offline, reporting `verified`, `mismatch` or `corrupt` |
 | T3.1 | Complete — `deepseek-flash` adapter: nine executable tool schemas (`screenshot` deferred to T2.3), 60 s timeout, jittered 429/5xx/timeout retries, typed errors, per-call usage, thinking disabled and a `PROVIDER_NOT_CONFIGURED` preflight; conformance suite and failure injection run on a scripted transport |
 | T3.2 | Complete — deterministic system-prompt prefix, observations delimited as untrusted page data with boundary-marker escaping, and prompt snapshot plus hidden-data/secret leak checks |
+| T3.3 | Complete — canary scan covers a live baseline run's SQLite database, every run artifact, captured log lines and a fresh studio build; no hit in any surface |
 
 ## 2. Milestones
 
