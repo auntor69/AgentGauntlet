@@ -4,7 +4,7 @@ import { eventSchema } from "./event.ts";
 import { budgetSchema, constraintSchema } from "./mission.ts";
 import { isoDatetimeSchema, runStatusSchema } from "./primitives.ts";
 
-export const runAgentIdSchema = z.enum(["baseline"]);
+export const runAgentIdSchema = z.enum(["baseline", "deepseek"]);
 export type RunAgentId = z.infer<typeof runAgentIdSchema>;
 
 export const createRunRequestSchema = z.strictObject({

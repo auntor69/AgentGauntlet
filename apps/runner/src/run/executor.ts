@@ -7,13 +7,14 @@ import {
 } from "@agent-gauntlet/contracts";
 import { getReferencePlan } from "@agent-gauntlet/missions";
 
-import {
-  createBaselineAdapter,
-  type ActionSummary,
-  type BaselineAdapter,
-  type MissionBrief,
-  type TokenUsage,
-} from "../agents/baseline.ts";
+import { createBaselineAdapter } from "../agents/baseline.ts";
+import { createDeepSeekAdapter, DeepSeekAdapter, DeepSeekError } from "../agents/deepseek/index.ts";
+import type {
+  ActionSummary,
+  AgentAdapter,
+  MissionBrief,
+  TokenUsage,
+} from "../agents/types.ts";
 import {
   openBrowserSession,
   type BrowserSession,
@@ -29,7 +30,9 @@ import type {
   TerminalRunStatus,
 } from "./types.ts";
 
-const BASELINE_ALLOWED_TOOLS: readonly ToolName[] = [
+// Screenshot execution is deferred (T2.3), so never advertise a tool the
+// executor answers with UNSUPPORTED.
+const ALLOWED_TOOLS: readonly ToolName[] = [
   "observe",
   "click",
   "type",
@@ -40,26 +43,35 @@ const BASELINE_ALLOWED_TOOLS: readonly ToolName[] = [
   "wait",
   "submit_claim",
 ];
+
 const RECENT_ACTION_LIMIT = 6;
 const MAX_INVALID_DECISIONS = 3;
 const FRAME_QUALITY = 60;
 
-export function createBaselineExecutor(options: {
+export type ProviderOptions = {
+  apiKey?: string;
+  model?: string;
+};
+
+export function createRunExecutor(options: {
   logger: Logger;
+  provider?: ProviderOptions;
 }): RunExecutor {
-  return async (input) => runBaseline(input, options.logger);
+  const provider = options.provider ?? {};
+  return async (input) => runAgent(input, options.logger, provider);
 }
 
-async function runBaseline(
+async function runAgent(
   input: RunExecutionInput,
   logger: Logger,
+  provider: ProviderOptions,
 ): Promise<RunExecutionResult> {
   const { mission, recorder, run, signal } = input;
   const startedMs = Date.now();
   const recent: ActionSummary[] = [];
   let session: BrowserSession | null = null;
   let market: MarketHandle | null = null;
-  let adapter: BaselineAdapter | null = null;
+  let adapter: AgentAdapter | null = null;
   let actions = 0;
   let claim: Claim | null = null;
   let override: TerminalRunStatus | null = null;
@@ -74,7 +86,10 @@ async function runBaseline(
       `${JSON.stringify(mission, null, 2)}\n`,
     );
 
-    adapter = createBaselineAdapter(getReferencePlan(mission.referencePlan));
+    const allowedTools = ALLOWED_TOOLS;
+    adapter = createAdapter(run.agentId, mission.referencePlan, provider);
+    const adapterModel =
+      adapter instanceof DeepSeekAdapter ? adapter.model : null;
 
     const arenaStartedMs = Date.now();
     market = await startRunMarket();
@@ -101,14 +116,14 @@ async function runBaseline(
       title: mission.title,
       objective: mission.objective,
       constraints: mission.constraints.map((constraint) => constraint.text),
-      allowedTools: BASELINE_ALLOWED_TOOLS,
+      allowedTools,
       budgets: mission.budgets,
       startUrl: `${market.origin}/`,
     };
     await adapter.init(
       {
         runId: run.id,
-        model: null,
+        model: adapterModel,
         temperature: 0.2,
         maxOutputTokens: 2048,
         onUsage: (usage) => {
@@ -151,7 +166,7 @@ async function runBaseline(
       );
       recorder.append("agent.decision", {
         kind: decision.kind,
-        model: null,
+        model: adapterModel,
         latencyMs,
         usage: pendingUsage,
       });
@@ -190,7 +205,7 @@ async function runBaseline(
         continue;
       }
 
-      if (!BASELINE_ALLOWED_TOOLS.includes(decision.call.tool)) {
+      if (!allowedTools.includes(decision.call.tool)) {
         invalidDecisions += 1;
         if (invalidDecisions >= MAX_INVALID_DECISIONS) {
           override = "INVALID_AGENT_BEHAVIOR";
@@ -277,6 +292,13 @@ async function runBaseline(
     if (signal.aborted || isAbortError(error)) {
       return cancelledResult(actions, startedMs, claim);
     }
+    if (error instanceof DeepSeekError && isProviderFailure(error)) {
+      logger.warn("run.provider_failed", {
+        runId: run.id,
+        code: error.code,
+      });
+      return providerErrorResult(actions, startedMs, claim, error.code);
+    }
     throw error;
   } finally {
     await adapter
@@ -316,6 +338,58 @@ async function recordFrame(
   } catch (error) {
     logger.warn("run.frame_failed", { runId, action, error });
   }
+}
+
+function createAdapter(
+  agentId: string,
+  referencePlan: string,
+  provider: ProviderOptions,
+): AgentAdapter {
+  if (agentId === "baseline") {
+    return createBaselineAdapter(getReferencePlan(referencePlan));
+  }
+  if (agentId === "deepseek") {
+    return createDeepSeekAdapter({
+      ...(provider.apiKey === undefined ? {} : { apiKey: provider.apiKey }),
+      ...(provider.model === undefined ? {} : { model: provider.model }),
+    });
+  }
+  throw new Error(`Unknown agent ${agentId}.`);
+}
+
+// Configuration and lifecycle failures are runner bugs, not upstream outages;
+// let the service record INFRA_ERROR instead of blaming the provider.
+function isProviderFailure(error: DeepSeekError): boolean {
+  switch (error.code) {
+    case "AUTH":
+    case "QUOTA":
+    case "RATE_LIMITED":
+    case "SERVER":
+    case "TIMEOUT":
+    case "BAD_RESPONSE":
+      return true;
+    case "INVALID_CONFIG":
+    case "NOT_INITIALIZED":
+    case "FINISHED":
+      return false;
+  }
+}
+
+function providerErrorResult(
+  actions: number,
+  startedMs: number,
+  claim: Claim | null,
+  errorCode: string,
+): RunExecutionResult {
+  return {
+    status: "PROVIDER_ERROR",
+    score: null,
+    evaluation: null,
+    actions,
+    durationMs: Date.now() - startedMs,
+    claim,
+    errorCode,
+  };
 }
 
 function terminalStatus(status: RunStatus): TerminalRunStatus {
