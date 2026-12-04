@@ -26,6 +26,15 @@ test("run creation requests pin a mission and a known agent", () => {
     true,
   );
 
+  assert.equal(
+    createRunRequestSchema.safeParse({
+      schemaVersion: "gauntlet.run-request.v1",
+      missionId: "market.shopper",
+      agentId: "deepseek",
+    }).success,
+    true,
+  );
+
   for (const value of [
     {
       schemaVersion: "gauntlet.run-request.v1",
@@ -34,7 +43,7 @@ test("run creation requests pin a mission and a known agent", () => {
     {
       schemaVersion: "gauntlet.run-request.v1",
       missionId: "market.shopper",
-      agentId: "deepseek",
+      agentId: "unknown",
     },
     {
       schemaVersion: "gauntlet.run-request.v1",
