@@ -13,8 +13,11 @@ const path = {
   description: "Path on the market origin starting with /, such as /cart.",
 };
 
+// Screenshot execution is deferred (T2.3), so it is not an advertisable tool.
+type AdvertisedToolName = Exclude<ToolName, "screenshot">;
+
 const tools: Record<
-  ToolName,
+  AdvertisedToolName,
   { description: string; parameters: Record<string, unknown> }
 > = {
   observe: {
@@ -97,14 +100,6 @@ const tools: Record<
       additionalProperties: false,
     },
   },
-  screenshot: {
-    description: "Return a screenshot of the current page.",
-    parameters: {
-      type: "object",
-      properties: { detail: { type: "string", enum: ["low", "high"] } },
-      additionalProperties: false,
-    },
-  },
   submit_claim: {
     description:
       "End the run with a claim about what you achieved. Only the verifier decides success.",
@@ -131,10 +126,14 @@ const tools: Record<
   },
 };
 
+function isAdvertisedTool(name: ToolName): name is AdvertisedToolName {
+  return name !== "screenshot";
+}
+
 export function toolDefinitionsFor(
   allowedTools: readonly ToolName[],
 ): DeepSeekToolDefinition[] {
-  return allowedTools.map((name) => ({
+  return allowedTools.filter(isAdvertisedTool).map((name) => ({
     type: "function",
     function: {
       name,
