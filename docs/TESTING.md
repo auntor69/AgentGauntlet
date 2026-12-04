@@ -79,6 +79,7 @@ No test may require `DEEPSEEK_API_KEY`. Provider tests use a recorded transport;
 
 - Path builder rejects `..`, absolute paths and symlinks.
 - Redactor removes `sk-…`-shaped values and the canary from strings and JSON.
+- Secret hygiene runs a real baseline mission with a canary secret, then scans every captured log line, the SQLite database, every run artifact and a fresh studio build; any hit fails the test.
 - Host header allowlist rejects `evil.example`.
 - Origin check rejects a foreign origin on mutating routes.
 

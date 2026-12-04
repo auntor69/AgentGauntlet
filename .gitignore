@@ -5,6 +5,7 @@ node_modules/
 !.env.example
 dist/
 .next/
+.next-secret-scan/
 out/
 coverage/
 playwright-report/
