@@ -212,7 +212,7 @@ Implementation notes:
 - Keep the last 6 full observations verbatim; collapse older ones into one-line action summaries to bound context.
 - Record `prompt_cache_hit_tokens`, `prompt_cache_miss_tokens` and completion tokens per call.
 - Temperature 0.2; `max_tokens` 2,048 per step.
-- Error mapping: 401/403 → `AUTH` (fatal), 402 → `QUOTA` (fatal), 429 → `RATE_LIMITED` (retry), 5xx → `SERVER` (retry), timeout → `TIMEOUT` (retry), unparsable → `BAD_RESPONSE` (one retry, then invalid).
+- Error mapping: 401/403 → `AUTH` (fatal), 402 → `QUOTA` (fatal), 429 → `RATE_LIMITED` (retry), 5xx → `SERVER` (retry), timeout → `TIMEOUT` (retry), unparsable → `BAD_RESPONSE` (provider error, not retried).
 - Never log request headers, authorization values or full prompts at `info` level.
 
 ## 8. Baseline agent `BASELINE-01`

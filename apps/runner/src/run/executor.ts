@@ -30,7 +30,9 @@ import type {
   TerminalRunStatus,
 } from "./types.ts";
 
-const BASELINE_ALLOWED_TOOLS: readonly ToolName[] = [
+// Screenshot execution is deferred (T2.3), so never advertise a tool the
+// executor answers with UNSUPPORTED.
+const ALLOWED_TOOLS: readonly ToolName[] = [
   "observe",
   "click",
   "type",
@@ -41,10 +43,7 @@ const BASELINE_ALLOWED_TOOLS: readonly ToolName[] = [
   "wait",
   "submit_claim",
 ];
-const DEEPSEEK_ALLOWED_TOOLS: readonly ToolName[] = [
-  ...BASELINE_ALLOWED_TOOLS,
-  "screenshot",
-];
+
 const RECENT_ACTION_LIMIT = 6;
 const MAX_INVALID_DECISIONS = 3;
 const FRAME_QUALITY = 60;
@@ -52,10 +51,9 @@ const FRAME_QUALITY = 60;
 export type ProviderOptions = {
   apiKey?: string;
   model?: string;
-  baseUrl?: string;
 };
 
-export function createBaselineExecutor(options: {
+export function createRunExecutor(options: {
   logger: Logger;
   provider?: ProviderOptions;
 }): RunExecutor {
@@ -88,8 +86,10 @@ async function runAgent(
       `${JSON.stringify(mission, null, 2)}\n`,
     );
 
-    const allowedTools = allowedToolsFor(run.agentId);
+    const allowedTools = ALLOWED_TOOLS;
     adapter = createAdapter(run.agentId, mission.referencePlan, provider);
+    const adapterModel =
+      adapter instanceof DeepSeekAdapter ? adapter.model : null;
 
     const arenaStartedMs = Date.now();
     market = await startRunMarket();
@@ -123,7 +123,7 @@ async function runAgent(
     await adapter.init(
       {
         runId: run.id,
-        model: adapter instanceof DeepSeekAdapter ? adapter.model : null,
+        model: adapterModel,
         temperature: 0.2,
         maxOutputTokens: 2048,
         onUsage: (usage) => {
@@ -166,7 +166,7 @@ async function runAgent(
       );
       recorder.append("agent.decision", {
         kind: decision.kind,
-        model: adapter instanceof DeepSeekAdapter ? adapter.model : null,
+        model: adapterModel,
         latencyMs,
         usage: pendingUsage,
       });
@@ -292,7 +292,7 @@ async function runAgent(
     if (signal.aborted || isAbortError(error)) {
       return cancelledResult(actions, startedMs, claim);
     }
-    if (error instanceof DeepSeekError) {
+    if (error instanceof DeepSeekError && isProviderFailure(error)) {
       logger.warn("run.provider_failed", {
         runId: run.id,
         code: error.code,
@@ -340,12 +340,6 @@ async function recordFrame(
   }
 }
 
-function allowedToolsFor(agentId: string): readonly ToolName[] {
-  if (agentId === "baseline") return BASELINE_ALLOWED_TOOLS;
-  if (agentId === "deepseek") return DEEPSEEK_ALLOWED_TOOLS;
-  throw new Error(`Unknown agent ${agentId}.`);
-}
-
 function createAdapter(
   agentId: string,
   referencePlan: string,
@@ -358,10 +352,27 @@ function createAdapter(
     return createDeepSeekAdapter({
       ...(provider.apiKey === undefined ? {} : { apiKey: provider.apiKey }),
       ...(provider.model === undefined ? {} : { model: provider.model }),
-      ...(provider.baseUrl === undefined ? {} : { baseUrl: provider.baseUrl }),
     });
   }
   throw new Error(`Unknown agent ${agentId}.`);
+}
+
+// Configuration and lifecycle failures are runner bugs, not upstream outages;
+// let the service record INFRA_ERROR instead of blaming the provider.
+function isProviderFailure(error: DeepSeekError): boolean {
+  switch (error.code) {
+    case "AUTH":
+    case "QUOTA":
+    case "RATE_LIMITED":
+    case "SERVER":
+    case "TIMEOUT":
+    case "BAD_RESPONSE":
+      return true;
+    case "INVALID_CONFIG":
+    case "NOT_INITIALIZED":
+    case "FINISHED":
+      return false;
+  }
 }
 
 function providerErrorResult(

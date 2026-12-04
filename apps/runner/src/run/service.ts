@@ -32,7 +32,7 @@ import {
   type RunRow,
 } from "../store/index.ts";
 import {
-  createBaselineExecutor,
+  createRunExecutor,
   type ProviderOptions,
 } from "./executor.ts";
 import { RunEventHub, type RunEventListener } from "./event-hub.ts";
@@ -121,7 +121,7 @@ export class RunService {
     this.provider = options.provider ?? {};
     this.executor =
       options.executor ??
-      createBaselineExecutor({
+      createRunExecutor({
         logger: options.logger,
         provider: this.provider,
       });

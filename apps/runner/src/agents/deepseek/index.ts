@@ -72,9 +72,7 @@ type PendingCall = {
 export type DeepSeekAdapterOptions = {
   apiKey?: string | null;
   model?: string;
-  baseUrl?: string;
   transport?: DeepSeekTransport;
-  fetchImpl?: typeof fetch;
   timeoutMs?: number;
   maxRetries?: number;
   sleep?: (ms: number, signal: AbortSignal) => Promise<void>;
@@ -90,7 +88,8 @@ const JITTER_MS = 250;
 export class DeepSeekAdapter implements AgentAdapter {
   readonly id = "deepseek" as const;
   readonly capabilities: AdapterCapabilities = {
-    vision: true,
+    // Screenshot pixels are deferred (T2.3), so the model cannot see images yet.
+    vision: false,
     nativeToolCalls: true,
     maxContextTokens: 1_000_000,
   };
@@ -129,17 +128,7 @@ export class DeepSeekAdapter implements AgentAdapter {
     const apiKey = options.apiKey?.trim() ?? "";
     this.transport =
       options.transport ??
-      (apiKey.length > 0
-        ? createHttpTransport({
-            apiKey,
-            ...(options.baseUrl === undefined
-              ? {}
-              : { baseUrl: options.baseUrl }),
-            ...(options.fetchImpl === undefined
-              ? {}
-              : { fetchImpl: options.fetchImpl }),
-          })
-        : missingTransport());
+      (apiKey.length > 0 ? createHttpTransport({ apiKey }) : missingTransport());
 
     this.model = model;
     this.timeoutMs = timeoutMs;
@@ -205,16 +194,7 @@ export class DeepSeekAdapter implements AgentAdapter {
       stream: false,
     };
 
-    let response: DeepSeekResponse;
-    try {
-      response = await this.complete(request, input.signal);
-    } catch (error) {
-      if (input.signal.aborted || isAbortError(error)) throw abortError();
-      if (error instanceof DeepSeekError && error.code === "BAD_RESPONSE") {
-        return this.reject("Provider returned an unparsable response.");
-      }
-      throw error;
-    }
+    const response = await this.complete(request, input.signal);
     if (input.signal.aborted) throw abortError();
     return this.parseDecision(response);
   }
@@ -317,7 +297,6 @@ export class DeepSeekAdapter implements AgentAdapter {
     signal: AbortSignal,
   ): Promise<DeepSeekResponse> {
     let retries = 0;
-    let badResponses = 0;
 
     for (;;) {
       if (signal.aborted) throw abortError();
@@ -336,12 +315,6 @@ export class DeepSeekAdapter implements AgentAdapter {
         if (signal.aborted || isAbortError(error)) throw abortError();
         const typed = toDeepSeekError(error);
 
-        if (typed.code === "BAD_RESPONSE") {
-          if (badResponses >= 1) throw typed;
-          badResponses += 1;
-          await this.sleep(this.backoff(badResponses), signal);
-          continue;
-        }
         if (!isRetryable(typed.code)) throw typed;
         if (retries >= this.maxRetries) throw typed;
         retries += 1;

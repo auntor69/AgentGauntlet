@@ -28,7 +28,6 @@ const ALL_TOOLS: ToolName[] = [
   "press",
   "navigate",
   "wait",
-  "screenshot",
   "submit_claim",
 ];
 
@@ -159,6 +158,7 @@ test("returns exactly one validated tool decision per step", async () => {
   });
 
   assert.equal(decision.kind, "tool");
+  assert.equal(adapter.capabilities.vision, false);
   assert.deepEqual(decision.kind === "tool" ? decision.call : null, {
     schemaVersion: "gauntlet.tool.v1",
     tool: "click",
@@ -401,8 +401,28 @@ test("returns a valid claim and then stops accepting steps", async () => {
   );
 });
 
-test("retries an unparsable response once and then reports invalid", async () => {
+test("surfaces an unparsable response as a provider error", async () => {
   const { transport, requests } = scriptedTransport([{}, {}]);
+  const adapter = adapterFor(transport);
+  await adapter.init(context(), brief);
+
+  await assert.rejects(
+    adapter.step({
+      observation,
+      recent: [],
+      lastResult: null,
+      signal: new AbortController().signal,
+    }),
+    (error: unknown) =>
+      error instanceof DeepSeekError && error.code === "BAD_RESPONSE",
+  );
+  assert.equal(requests.length, 1);
+});
+
+test("treats a well-formed response without a tool call as invalid", async () => {
+  const { transport, requests } = scriptedTransport([
+    { choices: [{ message: { content: "I need to think about that." } }] },
+  ]);
   const adapter = adapterFor(transport);
   await adapter.init(context(), brief);
 
@@ -414,7 +434,7 @@ test("retries an unparsable response once and then reports invalid", async () =>
   });
 
   assert.equal(decision.kind, "invalid");
-  assert.equal(requests.length, 2);
+  assert.equal(requests.length, 1);
 });
 
 test("rejects malformed tool arguments without retrying", async () => {
@@ -496,8 +516,10 @@ test("maps HTTP statuses to typed errors and parses a successful body", async ()
     });
   };
   const httpAdapter = createDeepSeekAdapter({
-    apiKey: "sk-test-not-real",
-    fetchImpl,
+    transport: createHttpTransport({
+      apiKey: "sk-test-not-real",
+      fetchImpl,
+    }),
     sleep: async () => {},
     random: () => 0,
   });
@@ -522,11 +544,7 @@ test("makes no network call when a mock transport is provided", async () => {
   const { transport, requests } = scriptedTransport([
     toolCallResponse("observe", {}),
   ]);
-  const adapter = adapterFor(transport, {
-    fetchImpl: () => {
-      throw new Error("network must not be used");
-    },
-  });
+  const adapter = adapterFor(transport);
   await adapter.init(context(), brief);
 
   const decision = await adapter.step({
