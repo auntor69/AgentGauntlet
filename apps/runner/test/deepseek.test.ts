@@ -170,6 +170,30 @@ test("returns exactly one validated tool decision per step", async () => {
   assert.deepEqual(requests[0]?.thinking, { type: "disabled" });
 });
 
+test("never sends the screenshot schema to the model", async () => {
+  const { transport, requests } = scriptedTransport([
+    toolCallResponse("click", { ref: "e2" }),
+  ]);
+  const withScreenshot: MissionBrief = {
+    ...brief,
+    allowedTools: [...ALL_TOOLS, "screenshot"],
+  };
+  const adapter = adapterFor(transport);
+  await adapter.init(context(), withScreenshot);
+
+  await adapter.step({
+    observation,
+    recent: [],
+    lastResult: null,
+    signal: new AbortController().signal,
+  });
+
+  assert.deepEqual(
+    requests[0]?.tools.map((tool) => tool.function.name),
+    ALL_TOOLS,
+  );
+});
+
 test("rejects tool names outside the allowed set", async () => {
   const { transport } = scriptedTransport([
     toolCallResponse("screenshot", { detail: "high" }),
